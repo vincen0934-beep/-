@@ -1,0 +1,141 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/upgrade/upgrade.gd" id="1_up"]
+[ext_resource type="Script" path="res://scenes/insect/insect_view.gd" id="2_view"]
+[ext_resource type="PackedScene" path="res://scenes/ui/currency_bar.tscn" id="3_bar"]
+
+[node name="Upgrade" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_up")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.09, 0.12, 0.15, 1)
+
+[node name="TopBar" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 10.0
+offset_top = 8.0
+offset_right = -10.0
+offset_bottom = 58.0
+grow_horizontal = 2
+
+[node name="HBox" type="HBoxContainer" parent="TopBar"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="TopBar/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "강화"
+
+[node name="CurrencyBar" parent="TopBar/HBox" instance=ExtResource("3_bar")]
+layout_mode = 2
+
+[node name="ListPanel" type="PanelContainer" parent="."]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 72.0
+offset_right = 356.0
+offset_bottom = 640.0
+
+[node name="InsectList" type="ItemList" parent="ListPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="DetailPanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 1.0
+offset_left = 372.0
+offset_top = 72.0
+offset_right = -16.0
+offset_bottom = 700.0
+grow_horizontal = 2
+
+[node name="HBox" type="HBoxContainer" parent="DetailPanel"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="PreviewArea" type="Control" parent="DetailPanel/HBox"]
+unique_name_in_owner = true
+clip_contents = true
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+
+[node name="PreviewView" type="Node2D" parent="DetailPanel/HBox/PreviewArea"]
+unique_name_in_owner = true
+script = ExtResource("2_view")
+
+[node name="VBox" type="VBoxContainer" parent="DetailPanel/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="DetailPanel/HBox/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "곤충"
+
+[node name="StatsLabel" type="Label" parent="DetailPanel/HBox/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "능력치"
+
+[node name="UpgradeBox" type="VBoxContainer" parent="DetailPanel/HBox/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="EvolveButton" type="Button" parent="DetailPanel/HBox/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
+text = "진화하기"
+
+[node name="FeedButton" type="Button" parent="DetailPanel/HBox/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "먹이 주기"
+
+[node name="ActiveButton" type="Button" parent="DetailPanel/HBox/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "대표 곤충으로 설정"
+
+[node name="ReleaseButton" type="Button" parent="DetailPanel/HBox/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "방생하기"
+
+[node name="MessageLabel" type="Label" parent="DetailPanel/HBox/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 1, 0.7, 1)
+text = ""
+autowrap_mode = 3
+
+[node name="BackButton" type="Button" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -64.0
+offset_right = 136.0
+offset_bottom = -16.0
+grow_vertical = 0
+text = "나가기"
