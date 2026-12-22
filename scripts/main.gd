@@ -11,6 +11,13 @@ const FIGHT_PITCH := -51.0
 const EYE := 1.62                          # 병사의 눈높이
 const DOOR_IN_Z := 6.0                     # 문(z 6.6~7.0)을 지나 이보다 안쪽이면 괴물의 방에 들어온 것
 
+# 깨어나 누운 채 둘러보기: [바라보는 쪽, 시야의 위쪽, 돌리는 초, 머무는 초]
+const GLANCES := [
+	[Vector3(1.0, 0.42, -0.45), Vector3(0, 1, -0.7), 1.1, 0.45],
+	[Vector3(-1.0, 0.36, -0.55), Vector3(0, 1, -0.7), 1.6, 0.6],
+	[Vector3(0.05, 2.0, -0.16), Vector3(0, 0, -1), 0.8, 0.1],
+]
+
 const LINES := {
 	"give": ["내가 가진 영혼 중에 제일 약한 놈이다."],
 	"grow": ["네가 키워 봐. 얼마나 버티나 보자고."],
@@ -257,6 +264,16 @@ func cam_to(p: Vector3, target: Vector3, sec: float, fov := 60.0) -> void:
 		stage.cam.fov = lerpf(f0, fov, k), 0.0, 1.0, sec)
 
 
+# 자리는 그대로 두고 고개만 돌린다
+func look_to(dir: Vector3, up: Vector3, sec: float) -> void:
+	free_cam = true
+	var from := stage.cam.basis.get_rotation_quaternion()
+	var to := Basis.looking_at(dir, up).get_rotation_quaternion()
+	var w := tween()
+	w.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	w.tween_method(func(k: float): stage.cam.basis = Basis(from.slerp(to, k)), 0.0, 1.0, sec)
+
+
 func fade(a: float, sec: float) -> void:
 	var w := tween()
 	w.tween_property(hud.fade, "color:a", a, sec)
@@ -381,6 +398,11 @@ func _intro() -> void:
 	if not alive(id): return
 	fade(0.0, 0.9)
 	await wait(1.2)
+	# 누운 채 고개만 돌려 오른쪽, 왼쪽을 둘러보고 다시 천장을 본다
+	for g in GLANCES:
+		if not alive(id): return
+		look_to(g[0], g[1], g[2])
+		await wait(g[2] + g[3])
 	if not alive(id): return
 	# 바닥을 짚고 4초에 걸쳐 일어난다
 	sfx.play("dust", -3.0)
