@@ -420,6 +420,12 @@ func boon_flare(id: String) -> void:           # 가호가 발동한 초가 크�
 var door_tw: Tween
 
 
+func shut_door() -> void:
+	if door_tw:
+		door_tw.kill()
+	door.rotation.y = 0.0
+
+
 func open_door(sec := 1.8) -> void:
 	if door_tw:
 		door_tw.kill()

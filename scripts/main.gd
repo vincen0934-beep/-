@@ -299,6 +299,8 @@ func mouse(captured: bool) -> void:
 func to_title() -> void:
 	begin_scene(false)
 	_leave_helmet()
+	if board.hero.get_parent() != board:
+		board.hero.reparent(board, false)
 	board.clear()
 	board.hero.visible = false
 	fight = null
@@ -307,7 +309,7 @@ func to_title() -> void:
 	get_tree().paused = false
 	mode = "title"
 	mouse(false)
-	stage.door.rotation.y = 0.0
+	stage.shut_door()
 	door_phase = 0
 	door_push = 0
 	stage.chair_out(true)
@@ -366,12 +368,13 @@ func _make_walker() -> void:
 func _intro() -> void:
 	var id := begin_scene()
 	mode = "scene"
+	door_jolt = 0.0
 	hud.refresh()
 	sfx.play_bgm("")
 	hud.fade.color.a = 1.0
 	stage.feel("joy", 1)
 	stage.chair_out(true)
-	stage.door.rotation.y = 0.0
+	stage.shut_door()
 	stage.me.show_as("off")
 	walker.position = Vector3(0, 0.02, 11.3)
 	var lie := Vector3(0.0, 0.24, 10.75)
@@ -614,7 +617,7 @@ func _receive(id := -1) -> void:
 	hud.refresh()
 	stage.chair.position = Stage.CHAIR_IN
 	stage.chair.rotation.y = 0.0
-	stage.door.rotation.y = 0.0
+	stage.shut_door()
 	door_phase = 0
 	door_push = 0
 	stage.me.sit_down()
@@ -671,8 +674,8 @@ func _receive(id := -1) -> void:
 	if not alive(id): return
 	board.toss_in(3.4)
 	await wait(0.7)
-	cam_to(Vector3(0.0, 1.50, 0.62), Vector3(0, 1.13, -0.05), 1.9, 50.0)
 	if not alive(id): return
+	cam_to(Vector3(0.0, 1.50, 0.62), Vector3(0, 1.13, -0.05), 1.9, 50.0)
 	d.release()
 	await wait(3.2)
 	if not alive(id): return
@@ -1308,7 +1311,7 @@ func _ending() -> void:
 	sfx.play("door")
 	stage.open_door(2.0)
 	stage.me.show_as("off")
-	cam_to(Vector3(0, 1.75, 1.35), Vector3(0, 1.45, 7.0), 2.2, 58.0)       # 처음 방의 문이 열린다
+	cam_to(Vector3(0, 1.75, 2.4), Vector3(0, 1.45, 7.0), 2.2, 58.0)       # 처음 방의 문이 열린다
 	await wait(2.4)
 	if not alive(id): return
 	for k in 4:
@@ -1353,16 +1356,18 @@ func _leave(how: String) -> void:
 	cam_to(Vector3(0.7, 1.68, 1.9), Vector3(0.1, 1.5, 7.0), 1.6, 60.0)
 	await wait(1.6)
 	for z in [4.4, 7.2, 10.5]:
-		if not alive(id): break
+		if not alive(id): return
 		cam_to(Vector3(0, 1.64, z), Vector3(0, 1.6, z + 6.0), 1.7, 60.0)
 		for k in 3:
 			sfx.play_later("step", k * 0.55, -5.0, 0.8)
 			if how == "alone" and z < 10.0:
 				sfx.play_later("tick_step", k * 0.55 + 0.2, 12.0 - z)
 		await wait(1.7)
+	if not alive(id): return
 	fade(1.0, 1.4)
 	sfx.play("win")
 	await wait(1.8)
+	if not alive(id): return
 	if board.hero.get_parent() != board:
 		board.hero.reparent(board, false)
 	stage.me.show_as("off")
@@ -1374,7 +1379,7 @@ func _leave(how: String) -> void:
 	end_scene()
 	mode = "result"
 	hud.refresh()
-	fade(0.55, 1.0)
+	fade(0.0, 1.0)
 
 
 # ================================================================ 사건
