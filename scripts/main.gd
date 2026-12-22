@@ -53,7 +53,7 @@ var hud: Hud
 var sfx
 var opt := {"mouse": 1.0, "bright": 1.0, "master": 1.0, "sfx": 1.0, "music": 0.8, "shake": true, "bob": true, "subtitle": true, "fullscreen": false, "res": "1280x720"}
 const RESOLUTIONS := ["1280x720", "1600x900", "1920x1080", "2560x1440"]
-var meta := {"intro_seen": false, "enemies": {}, "items": {}, "lines": [], "runs": 0, "wins": 0}
+var meta := {"intro_seen": false, "enemies": {}, "items": {}, "lines": [], "runs": 0, "wins": 0, "duos": {}}
 var speed := 1
 var acc := 0.0
 var t := 0.0
@@ -852,6 +852,21 @@ func act(k: String, a = null) -> void:
 	if run.phase == "shop" and was != "shop":
 		say("shop")
 	to_table()
+	_reveal()
+
+
+# 숨은 조합이 처음 켜진 순간에만 이름이 드러난다
+func _reveal() -> void:
+	for id in run.sets_on():
+		if run.duos.has(id):
+			continue
+		run.duos[id] = true
+		meta["duos"][id] = true
+		var st := RunState.set_def(id)
+		sfx.play("magic", 2.0, 0.7)
+		stage.feel("joy", 3)
+		hud.say("숨은 조합 「%s」  %s" % [st["name"], st["desc"]], 6.0)
+		save_run()
 
 
 func _pact_scene(yes: bool) -> void:           # 2초 이내

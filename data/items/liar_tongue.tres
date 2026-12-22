@@ -9,6 +9,7 @@ name = "거짓말쟁이의 혀"
 rarity = "저주"
 price = 6
 desc = "방어력이 3 늘지만 공격력이 2 줄어든다."
+traits = Array[String](["curse", "plague"])
 mods = {
 "armor": 3,
 "atk": -2

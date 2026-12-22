@@ -6,7 +6,8 @@
 script = ExtResource("1_ctcc6")
 id = "grave_lantern"
 name = "묘지기 등불"
-desc = "적을 쓰러뜨릴 때마다 체력 1을 회복한다. [묵은 피 한 병과 함께: 밤샘]"
+desc = "적을 쓰러뜨릴 때마다 체력 1을 회복한다."
+traits = Array[String](["grave", "ember"])
 effect = "lantern"
 p = {
 "heal": 1

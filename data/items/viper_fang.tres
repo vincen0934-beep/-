@@ -6,7 +6,8 @@
 script = ExtResource("1_shjgu")
 id = "viper_fang"
 name = "독사 송곳니"
-desc = "치명타가 터지면 대상에게 6초 독을 건다 (독에 걸린 적은 공격이 약해진다). [썩은 향로와 함께: 역병]"
+desc = "치명타율이 5%p 늘고, 치명타가 터지면 6초 독을 건다 (독에 걸린 적은 공격이 약해진다)."
+traits = Array[String](["plague", "reaper"])
 mods = {
 "crit": 0.05
 }

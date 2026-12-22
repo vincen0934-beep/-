@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_jt3pj"]
+
+[resource]
+script = ExtResource("1_jt3pj")
+id = "tower_door"
+name = "부서진 성문"
+desc = "방어력이 1, 최대 체력이 6 늘고 이동 속도가 8% 줄어든다."
+traits = Array[String](["wall"])
+mods = {
+"armor": 1,
+"max_hp": 6,
+"speed": -0.08
+}

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_7e5f7"]
+
+[resource]
+script = ExtResource("1_7e5f7")
+id = "grave_dirt"
+name = "무덤 흙 한 줌"
+desc = "공격력 1을 얻은 채 전투를 시작하고, 최대 체력이 3 늘어난다."
+traits = Array[String](["grave", "wall"])
+mods = {
+"max_hp": 3,
+"soul_start": 1
+}

@@ -8,10 +8,11 @@ id = "blood_chalice"
 name = "피의 성배"
 rarity = "희귀"
 price = 14
-desc = "출혈 중인 적이 쓰러지면 가까운 적들에게 피가 번져 4초 출혈을 걸고, 체력 2를 회복한다. [피 묻은 실과 함께: 피의 의식]"
+desc = "출혈 중인 적이 쓰러지면 가까운 적들에게 피가 번져 출혈 4를 쌓고, 체력 2를 회복한다."
+traits = Array[String](["blood", "grave"])
 effect = "spread"
 p = {
+"add": 4,
 "heal": 2,
-"rad": 4.0,
-"time": 4.0
+"rad": 4.0
 }

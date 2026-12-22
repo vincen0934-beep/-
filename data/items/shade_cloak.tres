@@ -8,7 +8,8 @@ id = "shade_cloak"
 name = "그림자 망토"
 rarity = "희귀"
 price = 14
-desc = "구르고 나서 1.5초 동안 공격 간격이 40% 짧아진다. 구르기는 사냥만 쓸 수 있다. [교수대 밧줄과 함께: 목매단 그림자]"
+desc = "구르고 나서 1.5초 동안 공격 간격이 40% 짧아진다. 구르기는 사냥만 쓸 수 있다."
+traits = Array[String](["shade", "frost"])
 effect = "shade"
 p = {
 "mul": 0.4,

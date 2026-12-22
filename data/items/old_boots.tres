@@ -6,7 +6,8 @@
 script = ExtResource("1_278hb")
 id = "old_boots"
 name = "낡은 군화"
-desc = "회피 재사용 시간이 25% 줄어든다. [그림자 단도와 함께: 소매치기]"
+desc = "회피 재사용 시간이 25% 줄어든다. 회피는 사냥만 쓸 수 있다."
+traits = Array[String](["shade", "clock"])
 mods = {
 "dodge_cd": -0.25
 }

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_edvtq"]
+
+[resource]
+script = ExtResource("1_edvtq")
+id = "saint_finger"
+name = "성인의 손가락뼈"
+rarity = "희귀"
+price = 14
+desc = "전투마다 한 번, 쓰러질 공격을 버티고 체력 6으로 일어선다."
+traits = Array[String](["holy", "grave"])
+mods = {
+"revive": 6
+}

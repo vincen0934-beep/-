@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_mq2yi"]
+
+[resource]
+script = ExtResource("1_mq2yi")
+id = "mourning_veil"
+name = "상복 베일"
+rarity = "희귀"
+price = 14
+desc = "빈틈을 보인 적에게 주는 직접 피해가 20% 늘어난다."
+traits = Array[String](["grave", "shade"])
+mods = {
+"open_dmg": 0.2
+}

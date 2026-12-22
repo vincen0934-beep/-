@@ -402,6 +402,12 @@ func show_run(rs: RunState) -> void:
 
 
 func item_node(id: String) -> Node3D:
+	if not item_src.has(id):                   # 모형을 아직 받지 못한 장비: 그림을 세워 둔다 (모형은 깃허브로 오지 않는다)
+		var sp := Sprite3D.new()
+		sp.texture = load("res://images/items/%s.png" % id)
+		sp.pixel_size = 1.2 / 160.0
+		sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		return sp
 	var n: Node3D = item_src[id].duplicate()
 	for m in ([n] if n is MeshInstance3D else []) + n.find_children("*", "MeshInstance3D", true, false):
 		for i in m.mesh.get_surface_count():

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_jw840"]
+
+[resource]
+script = ExtResource("1_jw840")
+id = "storm_bottle"
+name = "폭풍을 담은 병"
+desc = "공격력이 1 늘고, 벼락이 한 명에게 더 튄다."
+traits = Array[String](["storm"])
+mods = {
+"atk": 1,
+"bolt_jump": 1
+}

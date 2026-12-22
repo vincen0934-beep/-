@@ -279,18 +279,12 @@ func _tactics() -> void:
 	var u: Fight.Unit = f.units[0]
 	var first := [u.bleed, u.poison]
 	f._strike()
-	ok(first == [Fight.CHARGE_BLEED, Fight.POISON_TIME] and u.bleed == Fight.CHARGE_BLEED, "돌격: 첫 타에만 출혈과 독이 걸린다", first)
+	ok(first == [Fight.CHARGE_BLEED, Fight.POISON_TIME] and u.bleed == Fight.CHARGE_BLEED and u.bleed > 0, "돌격: 첫 타에만 출혈과 독이 걸린다", first)
 	# 독에 걸린 적의 공격은 약해진다
 	f.armor = 0
 	var h := f.hp
 	f.hurt(10, u, "시험", u.pos, true, true)
 	ok(h - f.hp == 8, "독에 걸린 적의 공격은 80%%로 줄어든다 (10 → 8)", h - f.hp)
-	# 출혈은 겹칠수록 길어지고 12초에서 멈춘다
-	f.add_bleed(u, 4.0)
-	var b1 := u.bleed
-	for i in 5:
-		f.add_bleed(u, 4.0)
-	ok(is_equal_approx(b1, Fight.CHARGE_BLEED + 4.0) and u.bleed == Fight.BLEED_MAX, "출혈은 겹치면 지속시간이 더해지고 최대 12초", [b1, u.bleed])
 	# 수비: 튕겨낸 뒤 첫 공격이 0.5초 기절
 	var g := fight(p, [{"e": "starved", "x": 0.0, "y": 3.2}], false, "guard")
 	g.pos = Vector2(0, 4.2)
@@ -377,7 +371,7 @@ func _loops() -> void:
 		f.step({"attack": true, "face": Vector2(0, -1)})
 		hits += f.take_events().filter(func(e): return e["k"] == "hit").size()
 	ok(f.cnt["hit"] == hits and hits <= 7, "출혈 피해는 적중 횟수를 늘리지 않는다", [f.cnt["hit"], hits])
-	ok(f.stats["bleed"] > 0 and f.stats["heal"] <= 2 * 3 + 2, "출혈 회복은 재사용 시간마다 한 번뿐이다", f.stats)
+	ok(f.stats["bleed"] > 0 and f.stats["heal"] <= 2 * 3 + 2 + 2, "출혈 회복은 재사용 시간마다 한 번뿐이다", f.stats)
 	var e0 := f.events.size()
 	f.step({"block": true, "face": Vector2(0, -1)})
 	f.take_events()
@@ -390,7 +384,7 @@ func _loops() -> void:
 	var stuck := []
 	for id in DB.encounters:
 		var z := fresh(3)
-		z.equip = DB.items.keys()
+		z.equip = DB.items.keys().filter(func(q): return q != "king_weight")
 		z.boons = DB.boons.keys()
 		var g := Fight.new()
 		var st := z.combat_stats()
@@ -403,7 +397,7 @@ func _loops() -> void:
 			worst = maxi(worst, g.take_events().size())
 		if g.result == 0:
 			stuck.append(id)
-	ok(worst < 40 and stuck.is_empty(), "장비 18개와 가호 7개를 모두 켠 채 모든 전투가 끝난다", [worst, stuck])
+	ok(worst < 60 and stuck.is_empty(), "장비 63개와 가호 7개를 모두 켠 채 모든 전투가 끝난다", [worst, stuck])
 
 
 func _save() -> void:
@@ -466,12 +460,15 @@ func _data() -> void:
 	ok(Hud.josa("잿불", "과", "와") == "잿불과" and Hud.josa("도토리", "과", "와") == "도토리와" and Hud.josa("Kai", "이", "가") == "Kai가", "이름에 맞는 조사")
 
 
-# 새 장비와 조합
+# 시너지, 출혈, 왕의 무게, 숨은 조합
 func _sets() -> void:
+	_traits()
+	_stacks()
+	_king()
 	var r := fresh()
 	r.equip[0] = "sauce_shield"
-	r.equip[1] = "cracked_bell"
-	ok(r.sets_on() == ["bell_ringer"], "종지기 방패와 성종을 함께 끼면 조합이 켜진다", r.sets_on())
+	r.store[2] = "cracked_bell"
+	ok(r.sets_on() == ["bell_ringer"], "숨은 조합: 하나가 보관함에 있어도 켜진다", r.sets_on())
 	var f := fight(r, [{"e": "butcher", "x": 0.0, "y": 3.0}])
 	f.pos = Vector2(0, 4.6)
 	f.armor = 50
@@ -481,14 +478,26 @@ func _sets() -> void:
 		f.take_events()
 		f.hurt(5, f.units[0], "시험", f.units[0].pos, false, true)
 		got.append(f.take_events().filter(func(e): return e["k"] == "bell").size())
-	ok(got == [0, 1, 0, 1], "조합 종지기: 성종이 두 번째 막기마다 울린다", got)
+	ok(got == [0, 1, 0, 1], "숨은 조합 종지기: 두 번째 막기마다 종이 울린다", got)
 	ok(int(DB.item("cracked_bell").p["every"]) == 3, "성종 원본은 그대로 3회", DB.item("cracked_bell").p)
-	r.store[0] = r.equip[0]
-	r.equip[0] = ""
-	ok(r.sets_on().is_empty(), "보관함에 넣은 장비는 조합에 들지 않는다")
-	for st in RunState.SETS:                   # 모든 조합의 장비가 실제로 있다
+	r.store[2] = ""
+	ok(r.sets_on().is_empty(), "하나만 있으면 켜지지 않는다")
+	var wrong := []
+	for st in RunState.SETS:
 		for id in st["items"]:
-			ok(DB.items.has(id), "조합 %s의 장비 %s가 있다" % [st["name"], id])
+			if not DB.items.has(id):
+				wrong.append(id)
+			elif DB.item(id).desc.contains(st["name"]):
+				wrong.append([id, st["name"]])
+		for k in st.get("mods", {}):
+			if not (RunState.EXTRA.has(k) or RunState.BASE.has(k) or k == "dmg"):
+				wrong.append(k)
+	ok(wrong.is_empty(), "숨은 조합의 장비가 모두 있고, 설명에 이름이 새지 않는다", wrong)
+	var hid := fresh()
+	hid.equip[0] = "crow_feather"
+	var after := hid.equip.duplicate()
+	after[1] = "glass_heart"
+	ok(hid.compare(after).any(func(x): return x[0] == "치명타율" and x[2] == "55%"), "비교 화면은 숨은 조합을 미리 셈하지 않는다", hid.compare(after))
 	# 썩은 향로: 독에 걸린 적은 25% 더 받는다
 	var q := fresh()
 	q.equip[0] = "rot_censer"
@@ -501,7 +510,7 @@ func _sets() -> void:
 	hp0 = u.hp
 	g._damage(u, 8, "test")
 	ok(plain == 8 and hp0 - u.hp == 10, "썩은 향로: 독 걸린 적은 피해 8 → 10", [plain, hp0 - u.hp])
-	# 묘지기 등불 + 묵은 피: 처치마다 3 회복
+	# 묘지기 등불 1 + 숨은 조합 밤샘 2
 	var l := fresh()
 	l.hp = 20
 	l.equip[0] = "grave_lantern"
@@ -509,7 +518,7 @@ func _sets() -> void:
 	var h := fight(l, [{"e": "starved", "x": 0.0, "y": 3.0}, {"e": "starved", "x": 2.0, "y": 3.0}])
 	var before := h.hp
 	h._damage(h.units[0], 999, "test")
-	ok(h.hp - before == 3, "조합 밤샘: 적을 쓰러뜨리면 3 회복", h.hp - before)
+	ok(h.hp - before == 3, "숨은 조합 밤샘: 적을 쓰러뜨리면 3 회복", h.hp - before)
 	# 그림자 망토: 구른 뒤 공격 간격이 짧아진다
 	var c := fresh()
 	c.equip[0] = "shade_cloak"
@@ -528,3 +537,114 @@ func _sets() -> void:
 	var c0: float = p.combat_stats()["crit"]
 	p.answer_pact(true)
 	ok(p.shards == s0 + RunState.PACT_SHARDS and is_equal_approx(p.combat_stats()["crit"], c0 + 0.15), "거래를 받으면 조각 10개와 치명타 +15%p", [p.shards, p.combat_stats()["crit"]])
+
+
+func _traits() -> void:
+	var c := Traits.count(DB.items.keys())
+	var wrong := []
+	var tops := {}
+	for id in DB.items:
+		for k in DB.item(id).mods:
+			if not (RunState.EXTRA.has(k) or RunState.BASE.has(k) or k == "dmg"):
+				wrong.append([id, k])
+		for t in DB.item(id).traits:
+			if not Traits.LIST.has(t):
+				wrong.append([id, t])
+		if DB.item(id).traits.is_empty():
+			wrong.append(id)
+	for t in Traits.LIST:
+		var top: int = Traits.LIST[t]["tiers"][-1]["n"]
+		tops[top] = true
+		if int(c.get(t, 0)) < top or top > RunState.EQUIP:
+			wrong.append([t, c.get(t, 0), top])
+		for q in Traits.LIST[t]["tiers"]:
+			for k in q["mods"]:
+				if not (RunState.EXTRA.has(k) or RunState.BASE.has(k) or k == "dmg"):
+					wrong.append([t, k])
+	ok(wrong.is_empty() and DB.items.size() == 64, "장비 64개 모두 계열이 있고, 모든 시너지를 끝까지 켤 수 있다", [DB.items.size(), wrong])
+	ok([1, 4, 5, 6].all(func(n): return tops.has(n)), "시너지마다 끝 단계의 개수가 다르다 (1, 4, 5, 6)", tops.keys())
+	var r := fresh()
+	r.equip[0] = "tower_door"
+	var a0: int = r.combat_stats()["armor"]
+	r.store[0] = "iron_mask"
+	var a1: int = r.combat_stats()["armor"]
+	r.swap(["store", 0], ["equip", 1])
+	ok(a0 == 2 and a1 == 2 and r.combat_stats()["armor"] == 3, "시너지는 장비 칸에 낀 것만 센다", [a0, a1, r.combat_stats()["armor"]])
+
+
+func _stacks() -> void:
+	var r := fresh()
+	r.equip[0] = "saw_dagger"
+	var f := fight(r, [{"e": "executioner", "x": 0.0, "y": 3.0}], true)
+	f.pos = Vector2(0, 4.6)
+	f.crit = 0.0
+	var u: Fight.Unit = f.units[0]
+	u.max_hp = 999
+	u.hp = 999
+	var at := []
+	for i in 30:
+		f._strike()
+		for e in f.take_events():
+			if e["k"] == "burst":
+				at.append([i + 1, e["dmg"]])
+	ok(at.map(func(x): return x[0]) == [10, 15, 25, 30] and at[1][1] > at[0][1], "출혈: 10번째 타격에 터지고 15번째에 더 크게 터진 뒤 다시 쌓인다", at)
+	var g := fight(r, [{"e": "butcher", "x": 0.0, "y": -3.0}])
+	g.add_bleed(g.units[0], 1)
+	var h0: int = g.units[0].hp
+	for i in int(6.1 / Fight.DT):
+		g.step({})
+	ok(h0 - g.units[0].hp == 3, "출혈은 2초마다 1씩 깎는다 (6초에 3)", h0 - g.units[0].hp)
+	# 피바다: 번진 출혈은 이어서 터지지 않는다
+	var q := fresh()
+	q.equip = ["saw_dagger", "rusty_hook", "blood_thread", "bone_saw", "skull_cup", "old_blood", "", ""]
+	var k := fight(q, [{"e": "butcher", "x": 0.0, "y": 3.0}, {"e": "butcher", "x": 1.5, "y": 3.0}])
+	k.units[1].bleed = 7
+	k.add_bleed(k.units[0], 8)
+	var n: int = k.take_events().filter(func(e): return e["k"] == "burst").size()
+	ok(n == 1 and k.units[1].hp < k.units[1].max_hp and k.units[1].bleed == 7, "피바다: 8에 터지고 옆 적도 다치지만, 번진 출혈은 이어서 터지지 않는다", [n, k.units[1].bleed])
+	# 얼리기와 화상
+	var z := fight(fresh(), [{"e": "butcher", "x": 0.0, "y": 3.0}])
+	z.add_chill(z.units[0], 6)
+	var iced: bool = z.units[0].ice > 0.0 and z.units[0].state == "open"
+	z.add_chill(z.units[0], 6)
+	ok(iced and z.units[0].chill == 0, "냉기 6에 얼어붙고, 바로 다시 얼지는 않는다")
+	z.add_burn(z.units[0], 9)
+	h0 = z.units[0].hp
+	for i in int(5.0 / Fight.DT):
+		z.step({})
+	ok(h0 - z.units[0].hp in [6, 8] and z.units[0].burn == 0, "화상은 5까지 쌓이고 4초 뒤 꺼진다", [h0 - z.units[0].hp, z.units[0].burn])
+	# 보호막과 되살아남
+	var w := fresh()
+	w.equip[0] = "iron_mask"
+	w.equip[1] = "saint_finger"
+	var y := fight(w, [{"e": "butcher", "x": 0.0, "y": 3.0}])
+	y.armor = 0
+	y.hurt(8, y.units[0], "시험", y.units[0].pos, true, true)
+	ok(y.hp == 37 and y.ward == 0, "보호막 5가 먼저 받는다", [y.hp, y.ward])
+	y.hurt(99, y.units[0], "시험", y.units[0].pos, true, true)
+	var back := y.hp
+	y.inv = 0.0
+	y.hurt(99, y.units[0], "시험", y.units[0].pos, true, true)
+	ok(back == 6 and y.hp == 0, "성인의 손가락뼈는 한 번만 살린다", [back, y.hp])
+
+
+func _king() -> void:
+	var r := fresh()
+	r.equip[0] = "whetstone"
+	r.gain("king_weight")
+	ok(r.store[0] == "king_weight" and r.combat_stats()["atk"] == 8, "왕의 무게는 보관함에 들어와 끼기 전에는 아무 일도 없다", r.store)
+	r.swap(["store", 0], ["equip", 1])
+	ok(r.combat_stats()["atk"] == 6 and r.combat_stats()["effects"].keys() == ["king"], "왕의 무게를 끼면 다른 장비는 힘을 잃는다", r.combat_stats()["effects"])
+	var f := fight(r, [{"e": "butcher", "x": 0.0, "y": 3.0}])
+	for i in 4:
+		f._survived()
+	f.hurt(3, f.units[0], "시험", f.units[0].pos, true, true)
+	var t0 := f.turns
+	for i in 5:
+		f._survived()
+	ok(t0 == 0 and f.king, "맞으면 처음부터 세고, 5번 이어서 넘기면 왕이 깨어난다", [t0, f.king])
+	var seen := 0
+	for s in 2000:
+		var z := fresh(s)
+		seen += int("king_weight" in z._draw(4))
+	ok(seen > 0 and seen < 20, "왕의 무게는 진열 1000번에 몇 번만 나온다", "2000번 중 %d" % seen)

@@ -6,7 +6,8 @@
 script = ExtResource("1_veu1k")
 id = "thorn_rim"
 name = "가시 방패테"
-desc = "정확히 막으면(패리) 공격자에게 피해 6을 준다. 수비와 잘 맞는다. [수도사의 묵주와 함께: 고행자]"
+desc = "정확히 막으면(패리) 공격자에게 피해 6을 준다. 수비와 잘 맞는다."
+traits = Array[String](["wall", "blood"])
 effect = "thorn"
 p = {
 "dmg": 6

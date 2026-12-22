@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_wtdue"]
+
+[resource]
+script = ExtResource("1_wtdue")
+id = "devil_coin"
+name = "악마의 동전"
+rarity = "저주"
+price = 6
+desc = "직접 공격 피해가 25% 늘지만 방어력이 2 줄어든다."
+traits = Array[String](["curse", "storm"])
+mods = {
+"armor": -2,
+"dmg": 0.25
+}

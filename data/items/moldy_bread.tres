@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_q3c3b"]
+
+[resource]
+script = ExtResource("1_q3c3b")
+id = "moldy_bread"
+name = "곰팡이 핀 빵"
+desc = "최대 체력이 6 늘고, 전투 중 5초마다 체력 1을 회복한다."
+traits = Array[String](["plague"])
+mods = {
+"max_hp": 6,
+"regen": 1
+}

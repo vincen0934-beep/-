@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_0clo3"]
+
+[resource]
+script = ExtResource("1_0clo3")
+id = "holy_water"
+name = "성수"
+desc = "전투 중 5초마다 체력 1을 회복한다."
+traits = Array[String](["holy", "frost"])
+mods = {
+"regen": 1
+}

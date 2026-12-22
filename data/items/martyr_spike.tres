@@ -8,7 +8,8 @@ id = "martyr_spike"
 name = "순교자의 못"
 rarity = "저주"
 price = 6
-desc = "공격력이 2 늘고, 체력이 절반 이하인 동안 직접 공격 피해가 30% 더 늘지만 최대 체력이 8 줄어든다. [굶주린 왕관과 함께: 피의 왕관]"
+desc = "공격력이 2 늘고, 체력이 절반 이하인 동안 직접 공격 피해가 30% 더 늘지만 최대 체력이 8 줄어든다."
+traits = Array[String](["curse", "holy"])
 mods = {
 "atk": 2,
 "max_hp": -8

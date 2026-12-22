@@ -8,7 +8,8 @@ id = "hangman_hood"
 name = "사형수 두건"
 rarity = "희귀"
 price = 14
-desc = "치명타 피해가 1.8배에서 2.4배로 늘어난다. [사냥꾼의 눈과 함께: 참수]"
+desc = "치명타 피해가 1.8배에서 2.4배로 늘어난다."
+traits = Array[String](["reaper", "shade"])
 effect = "headsman"
 p = {
 "mul": 0.6

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_oo1y6"]
+
+[resource]
+script = ExtResource("1_oo1y6")
+id = "bone_saw"
+name = "뼈톱"
+desc = "타격할 때마다 출혈을 1 쌓고 공격력이 1 늘지만, 공격 간격이 6% 길어진다."
+traits = Array[String](["blood", "grave"])
+mods = {
+"atk": 1,
+"bleed_hit": 1,
+"interval": 0.06
+}

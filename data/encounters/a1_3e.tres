@@ -13,3 +13,4 @@ units = Array[Dictionary]([{
 "x": 0.0,
 "y": -4.0
 }])
+hp_mul = 1.05

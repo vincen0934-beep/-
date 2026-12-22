@@ -9,6 +9,7 @@ name = "참회의 사슬"
 rarity = "희귀"
 price = 14
 desc = "체력이 절반 이하인 동안 공격 간격이 25% 짧아진다."
+traits = Array[String](["curse", "clock"])
 effect = "penance"
 p = {
 "at": 0.5,

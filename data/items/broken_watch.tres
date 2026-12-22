@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_vn4xq"]
+
+[resource]
+script = ExtResource("1_vn4xq")
+id = "broken_watch"
+name = "멈춘 회중시계"
+rarity = "희귀"
+price = 14
+desc = "전투를 시작하고 8초 동안 공격 간격이 25% 짧아진다."
+traits = Array[String](["clock", "frost"])
+mods = {
+"start_fast": 0.25
+}

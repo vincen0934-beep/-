@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_3t42d"]
+
+[resource]
+script = ExtResource("1_3t42d")
+id = "iron_mask"
+name = "철가면"
+desc = "전투마다 피해를 5까지 대신 받는 보호막을 두르고 시작한다."
+traits = Array[String](["wall", "reaper"])
+mods = {
+"ward": 5
+}

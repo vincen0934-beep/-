@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_x6afr"]
+
+[resource]
+script = ExtResource("1_x6afr")
+id = "metronome"
+name = "미친 메트로놈"
+desc = "공격 간격이 5% 짧아지고 이동 속도가 8% 늘어난다."
+traits = Array[String](["clock"])
+mods = {
+"interval": -0.05,
+"speed": 0.08
+}

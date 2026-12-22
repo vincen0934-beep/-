@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_bmioq"]
+
+[resource]
+script = ExtResource("1_bmioq")
+id = "rat_tail"
+name = "쥐꼬리 부적"
+desc = "타격할 때마다 3초 독을 건다. 독에 걸린 적은 공격이 20% 약해진다."
+traits = Array[String](["plague", "shade"])
+mods = {
+"poison_hit": 3
+}

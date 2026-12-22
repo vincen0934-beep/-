@@ -7,6 +7,7 @@ script = ExtResource("1_pj6gf")
 id = "lead_heart"
 name = "납 심장"
 desc = "최대 체력이 8 늘어난다. 현재 체력은 채워지지 않는다."
+traits = Array[String](["wall", "plague"])
 mods = {
 "max_hp": 8
 }

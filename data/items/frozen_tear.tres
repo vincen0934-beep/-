@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_5kabs"]
+
+[resource]
+script = ExtResource("1_5kabs")
+id = "frozen_tear"
+name = "언 눈물"
+desc = "방어력이 1, 최대 체력이 3 늘어난다."
+traits = Array[String](["frost", "holy"])
+mods = {
+"armor": 1,
+"max_hp": 3
+}

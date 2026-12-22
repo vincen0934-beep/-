@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_xju7m"]
+
+[resource]
+script = ExtResource("1_xju7m")
+id = "ember_coal"
+name = "꺼지지 않는 숯"
+desc = "타격할 때마다 화상을 1 쌓는다 (최대 5). 화상은 쌓일수록 1초마다 더 크게 타고, 4초 동안 때리지 않으면 꺼진다."
+traits = Array[String](["ember"])
+mods = {
+"burn_hit": 1
+}

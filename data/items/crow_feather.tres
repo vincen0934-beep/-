@@ -6,7 +6,8 @@
 script = ExtResource("1_nogiw")
 id = "crow_feather"
 name = "까마귀 깃털"
-desc = "치명타율이 12%p 늘어난다. [유리 심장과 함께: 깨진 거울]"
+desc = "치명타율이 12%p 늘어난다."
+traits = Array[String](["reaper", "storm"])
 mods = {
 "crit": 0.12
 }

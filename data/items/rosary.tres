@@ -8,7 +8,8 @@ id = "rosary"
 name = "수도사의 묵주"
 rarity = "희귀"
 price = 14
-desc = "방어에 성공하면 체력 1을 회복한다. 재사용 1.5초. [가시 방패테와 함께: 고행자]"
+desc = "방어력이 1 늘고, 방어에 성공하면 체력 1을 회복한다. 재사용 1.5초."
+traits = Array[String](["holy"])
 mods = {
 "armor": 1
 }

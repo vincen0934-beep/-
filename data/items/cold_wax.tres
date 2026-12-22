@@ -6,7 +6,8 @@
 script = ExtResource("1_ka7j5")
 id = "cold_wax"
 name = "식은 촛농"
-desc = "전투 시작 후 8초 동안 방어력이 3 늘어난다. [재의 갑옷과 함께: 잿빛 밀랍]"
+desc = "전투 시작 후 8초 동안 방어력이 3 늘어난다."
+traits = Array[String](["frost", "wall"])
 effect = "wax"
 p = {
 "armor": 3,

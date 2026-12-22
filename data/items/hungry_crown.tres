@@ -8,7 +8,8 @@ id = "hungry_crown"
 name = "굶주린 왕관"
 rarity = "저주"
 price = 6
-desc = "직접 공격 피해가 50% 늘지만 전투 중 5초마다 체력이 2 줄어든다. 이것으로 죽지는 않는다. [순교자의 못과 함께: 피의 왕관]"
+desc = "직접 공격 피해가 50% 늘지만 전투 중 5초마다 체력이 2 줄어든다. 이것으로 죽지는 않는다."
+traits = Array[String](["curse", "reaper"])
 mods = {
 "dmg": 0.5
 }

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_o5agt"]
+
+[resource]
+script = ExtResource("1_o5agt")
+id = "lightning_rod"
+name = "피뢰침"
+rarity = "희귀"
+price = 14
+desc = "타격 5회마다 벼락이 떨어져 피해 4를 준다. 이미 벼락이 있으면 피해가 4 늘어난다."
+traits = Array[String](["storm", "wall"])
+mods = {
+"bolt_dmg": 4
+}
