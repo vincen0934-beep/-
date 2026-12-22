@@ -14,6 +14,9 @@ export/
 *.blend1
 *.blend2
 
+# 게임 모델 (메일로 공유. 받은 models 폴더를 게임 폴더에 통째로 넣는다)
+/models/
+
 # 파이썬 캐시
 __pycache__/
 *.pyc
