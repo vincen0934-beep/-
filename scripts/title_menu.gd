@@ -48,6 +48,8 @@ func setup() -> void:
 	title = _pic(self, _cut(TITLE[0]))
 	rule = _pic(self, _cut(RULE[0]))
 	for id in ITEMS:
+		if id == "quit" and OS.has_feature("web"):      # 웹에서는 탭을 닫으면 끝난다
+			continue
 		var b := Button.new()
 		b.accessibility_name = ITEMS[id][0]
 		for s in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:

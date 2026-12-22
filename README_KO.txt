@@ -6,6 +6,10 @@
   또는 Godot 4.8 로 이 폴더의 project.godot 을 열고 F5
   C:\Godot\godot.exe --path G:\game\weakest_soul
 
+웹으로 내보내기
+  Godot 4.8 의 프로젝트 > 내보내기에서 Web 을 고르고 build/web/index.html 로 내보낸 뒤, 나온 파일을 zip 으로 묶어 올린다
+  models 폴더가 있어야 하고, 웹 게임에는 모델이 함께 들어간다. index.html 을 더블클릭해서는 켜지지 않는다
+
 조작
   걷기      WASD, 마우스, E (문 열기, 앉기)
   탁자      마우스 클릭 / 오른쪽 버튼 드래그로 둘러보기

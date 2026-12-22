@@ -64,6 +64,10 @@ var last_line := {}
 var ending := ""
 var tried := {}
 var paused := false
+var web := OS.has_feature("web")            # 브라우저에서 하는 중
+var locked := false                        # 웹: 브라우저가 마우스를 붙잡고 있다
+var locked_at := 0                         # 웹: 붙잡은 때
+var unlocked_at := -9999                   # 웹: 브라우저가 마우스를 놓은 때
 var save_on := true                        # 시험할 때는 끈다
 var quiet := false                         # 시험 중: 마우스를 붙잡지 않고, 창이 뒤로 가도 멈추지 않는다
 
@@ -117,6 +121,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	DB.boot()
 	_load_meta()
+	if web:
+		opt["fullscreen"] = false              # 브라우저는 누르지 않으면 전체화면을 허락하지 않는다
 	sfx = load("res://scripts/sfx.gd").new()
 	add_child(sfx)
 	stage = Stage.new()
@@ -165,6 +171,8 @@ func _apply_window() -> void:
 		return
 	if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	if web:                                    # 크기는 브라우저 창을 따른다
+		return
 	var r := str(opt["res"]).split("x")
 	if r.size() != 2:
 		return
@@ -307,6 +315,21 @@ func mouse(captured: bool) -> void:
 	if DisplayServer.get_name() == "headless" or quiet:
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captured else Input.MOUSE_MODE_VISIBLE
+
+
+# 웹: 브라우저는 클릭한 직후에만 마우스를 붙잡게 해 주고, Esc 를 누르면 게임에 알리지 않고 놓아 버린다
+func free_mouse() -> bool:
+	return web and mode in ["walk", "practice", "boss"] and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED
+
+
+func _watch_mouse() -> void:
+	var now := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if locked and not now and not paused and mode in ["walk", "practice", "boss"]:
+		unlocked_at = Time.get_ticks_msec()
+		set_paused(true)
+	if now and not locked:
+		locked_at = Time.get_ticks_msec()
+	locked = now
 
 
 # ================================================================ 타이틀
@@ -1537,6 +1560,8 @@ func _on_event(k: String, d: Dictionary) -> void:
 
 # ================================================================ 매 프레임과 입력
 func _process(delta: float) -> void:
+	if web:
+		_watch_mouse()
 	if paused:
 		return
 	delta = minf(delta, 0.1)
@@ -1614,7 +1639,9 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_ESCAPE:
-				if paused:
+				if Time.get_ticks_msec() - unlocked_at < 300:      # 방금 이 Esc 로 멈췄다
+					pass
+				elif paused:
 					set_paused(false)
 				elif hud.modal.visible:
 					if not mode in ["naming", "picking", "choice"]:
@@ -1625,8 +1652,13 @@ func _input(e: InputEvent) -> void:
 				return
 	if paused or hud.modal.visible:
 		return
+	if e is InputEventMouseButton and e.pressed and free_mouse():      # 이 클릭은 마우스를 붙잡는 데 쓴다
+		mouse(true)
+		return
 	if mode in ["walk", "practice", "boss"]:
-		if e is InputEventMouseMotion and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or quiet):
+		if web and (not locked or Time.get_ticks_msec() - locked_at < 150):      # 붙잡는 순간의 움직임은 튈 수 있다
+			pass
+		elif e is InputEventMouseMotion and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or quiet):
 			var s: float = 0.0022 * opt["mouse"]
 			yaw = wrapf(yaw - e.relative.x * s, -PI, PI)
 			pitch = clampf(pitch - e.relative.y * s, -1.45, 1.45)
