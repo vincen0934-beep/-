@@ -12,6 +12,7 @@ max_hp = 100
 speed = 1.6
 radius = 0.6
 special = "rage"
+jab = 3
 behavior = "느리게 다가와 넓게 휘두른다. 체력이 절반 아래로 떨어지면 빨라진다."
 danger = "내려찍기: 바닥에 원이 그려지고 1.3초 뒤 피해 {chop}, 방어 불가"
 attacks = Array[Dictionary]([{

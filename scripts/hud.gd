@@ -847,9 +847,9 @@ func flick_price(f: Fight) -> String:
 # 공격을 준비하는 적의 머리 위: 보통은 주황 느낌표, 강한 공격은 크고 붉은 마름모. 테두리가 다 차면 때린다
 func _warn(p: Vector2, u: Fight.Unit) -> void:
 	var big := Fight.strong(u.atk)
-	var r := 23.0 + 2.5 * sin(m.t * 12.0) if big else 14.0
+	var r := 23.0 + 2.5 * sin(m.t * 12.0) if big else 18.0
 	var c := Color(1, 0.12, 0.2) if big else Color(1, 0.62, 0.15)
-	p.y -= r + 8.0
+	p.y = maxf(p.y - r - 8.0, 90.0)            # 가까이 볼 때 화면 위로 나가지 않게
 	if big:
 		var q := PackedVector2Array([p + Vector2(0, -r - 5), p + Vector2(r + 5, 0), p + Vector2(0, r + 5), p + Vector2(-r - 5, 0)])
 		overlay.draw_colored_polygon(q, Color(0.16, 0, 0.02, 0.9))
@@ -858,7 +858,7 @@ func _warn(p: Vector2, u: Fight.Unit) -> void:
 	else:
 		overlay.draw_circle(p, r, Color(0.08, 0.04, 0, 0.85))
 	overlay.draw_arc(p, r - 3.0, -PI / 2, -PI / 2 + TAU * clampf(1.0 - u.st / maxf(u.total, 0.01), 0.0, 1.0), 32, c, 4.0, true)
-	_str(p + Vector2(0, 11 if big else 7), "!", 30 if big else 20, Color(1, 0.9, 0.85) if big else c, f_bold, true)
+	_str(p + Vector2(0, 11 if big else 9), "!", 30 if big else 25, Color(1, 0.9, 0.85) if big else c, f_bold, true)
 
 
 # 마우스를 올린 적: 튕길 수 있으면 금색, 없으면 회색

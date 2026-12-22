@@ -9,7 +9,7 @@ const TABLE_PITCH := -19.0
 const FIGHT_POS := Vector3(0.0, 1.78, 0.50)
 const FIGHT_PITCH := -51.0
 const EYE := 1.62                          # 병사의 눈높이
-const FLICK_DROP := 0.16                    # 튕기기: 손가락이 내려오는 동안 전투가 멈추는 시간
+const FLICK_DROP := 0.24                    # 튕기기: 손가락이 내려오는 동안 전투가 멈추는 시간
 const DOOR_IN_Z := 6.0                     # 문(z 6.6~7.0)을 지나 이보다 안쪽이면 괴물의 방에 들어온 것
 
 # 깨어나 앉아서 둘러보기. 문을 등지고 앉는다: [좌우 각도(왼쪽 +), 위아래 각도, 돌리는 초, 머무는 초]

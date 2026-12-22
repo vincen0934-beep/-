@@ -17,4 +17,5 @@ func danger_text(def: EnemyDef) -> String:
 	var v := {}
 	for a in def.attacks:
 		v[a["id"]] = roundi(int(a["dmg"]) * dmg_mul)
-	return def.danger.format(v)
+	var jab := " · 평타: 붙으면 피해 %d" % maxi(1, roundi(def.jab * dmg_mul)) if def.jab > 0 and not def.boss and not def.fixed else ""
+	return def.danger.format(v) + jab

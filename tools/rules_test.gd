@@ -67,11 +67,52 @@ func _initialize() -> void:
 	_sets()
 	_tactics()
 	_flick()
+	_jabs()
 	_loops()
 	_save()
 	_data()
 	print("\n규칙 시험 %d개 중 실패 %d개" % [n, bad])
 	quit(1 if bad else 0)
+
+
+# 일반 몬스터의 평타
+func _jabs() -> void:
+	var run := func(id: String, gap: float, boss: bool, it: Dictionary, sec: float) -> Fight:
+		var f := fight(fresh(), [{"e": id, "x": 0.0, "y": 0.0}], boss)
+		f.pos = Vector2(0, gap + f.units[0].def.radius + Fight.HERO_R)
+		f.units[0].jab_cd = 0.0
+		for i in int(sec / Fight.DT):
+			f.step(it)
+		return f
+	var idle := {"face": Vector2(0, -1)}
+	var a: Fight = run.call("butcher", 0.5, false, idle, 1.5)
+	var tele := a.teles.size()
+	ok(a.hp == 38 and tele == 0, "평타: 붙어 있으면 바닥 예고 없이 친다 (백정 3, 방어력 1)", [a.hp, tele])
+	a = run.call("butcher", 0.5, false, idle, Fight.JAB_EVERY * 2.0 + 0.5)
+	ok(a.stats["taken"].get("갈고리 백정", 0) == 6, "평타: %.1f초마다 한 번" % Fight.JAB_EVERY, a.stats["taken"])
+	a = run.call("crossbow", 3.0, false, idle, 1.0)
+	ok(a.hp == 40, "평타: 떨어져 있으면 닿지 않는다", a.hp)
+	a = run.call("butcher", 0.5, false, {"face": Vector2(0, -1), "block": true}, 1.0)
+	ok(a.hp >= 39 and a.cnt["block"] == 1, "평타: 방패로 막을 수 있다", [a.hp, a.cnt["block"]])
+	a = run.call("executioner", 0.5, true, idle, 3.0)
+	ok(a.hp == 40, "평타: 보스는 치지 않는다", a.hp)
+	var f := fight(fresh(), [{"e": "butcher", "x": 0.0, "y": 0.0}])
+	f.pos = Vector2(0, 1.5)
+	f.turns = 3
+	f.units[0].jab_cd = 0.0
+	f.step({})
+	var up: bool = f.units[0].jab_t >= 0.0
+	f.flick(f.units[0])
+	for i in 60:
+		f.step({})
+	ok(up and f.hp == 40, "평타: 휘두르는 중에 튕기면 끊긴다", [up, f.hp])
+	f.units[0].pos = f.pos + Vector2(0, -1.3)
+	f.units[0].state = "idle"
+	f.units[0].cd = 999.0
+	f.units[0].jab_cd = 0.0
+	for i in 60:
+		f.step({})
+	ok(f.hp < 40 and f.turns == 3, "평타: 왕의 무게가 센 수를 되돌리지 않는다", [f.hp, f.turns])
 
 
 # 악마의 손가락: 튕기기
@@ -96,6 +137,7 @@ func _flick() -> void:
 			n = 9999
 	ok(absf(n * Fight.DT - Fight.FLICK_STUN) < 0.03, "튕기기: %.1f초 동안 기절해 아무것도 못 한다" % Fight.FLICK_STUN, n * Fight.DT)
 	u.cd = 999.0
+	u.jab_cd = 999.0
 	for i in 180:
 		f.step({})
 	ok(f.hp == hp0 and f.take_events().filter(func(e): return e["k"] == "boom").is_empty(), "튕기기: 끊긴 공격은 나중에도 터지지 않는다", [hp0, f.hp])

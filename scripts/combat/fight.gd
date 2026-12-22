@@ -43,6 +43,9 @@ const DODGE_INV := 0.25
 const DODGE_TIME := 0.32
 const DODGE_SPEED := 9.0
 const BUFFER := 0.15
+const JAB_EVERY := 1.6                     # 평타: 붙은 적이 이 간격으로 짧게 친다 (바닥 예고 없음, 방패로 막힌다)
+const JAB_WIND := 0.25                     # 팔을 들고 나서 맞을 때까지
+const JAB_REACH := 1.15                    # 몸과 몸 사이가 이보다 가까울 때
 const FLICK_MAX := 2                       # 악마의 손가락(튕기기): 일반전 한 번에 쓸 수 있는 횟수
 const FLICK_FREE := 1                      # 그중 공짜인 횟수
 const FLICK_COST := 5                      # 그다음부터 드는 영혼 조각 (전투가 끝날 때 RunState 가 뺀다)
@@ -83,6 +86,8 @@ class Unit:
 	var link: Unit = null                  # 보스의 다른 부분: 맞으면 본체 체력이 준다
 	var hits := 0                          # 되받아치기용
 	var forced := ""                       # 다음에 반드시 쓸 공격
+	var jab_cd := 0.8                      # 다음 평타까지
+	var jab_t := -1.0                      # 평타를 휘두르는 중. 음수면 아님
 	var hidden := false                    # 뛰어올라 때릴 수 없음
 	var side := 1.0
 
@@ -1036,6 +1041,9 @@ func _step_unit(u: Unit) -> void:
 	u.chill_cd = maxf(0.0, u.chill_cd - DT)
 	if u.def.fixed:
 		return
+	u.jab_cd = maxf(0.0, u.jab_cd - DT)
+	if u.state != "idle":                      # 준비 공격을 시작했거나 기절하면 평타는 끊긴다
+		u.jab_t = -1.0
 	match u.state:
 		"enter":
 			if u.st <= 0.0:
@@ -1044,6 +1052,7 @@ func _step_unit(u: Unit) -> void:
 		"idle":
 			u.cd -= DT
 			_think(u)
+			_jab(u)
 		"wind":
 			if u.atk.get("track_now", 0.0) > 0.0:
 				u.atk["track_now"] -= DT
@@ -1122,6 +1131,28 @@ func _think(u: Unit) -> void:
 			if s.length() < m and s.length() > 0.01:
 				v += s.normalized() * (m - s.length()) * 1.6
 	u.pos += v.limit_length(1.0) * u.def.speed * DT
+
+
+## 평타: 예고가 있는 공격 사이사이, 붙어 있으면 약하게 친다
+func _jab(u: Unit) -> void:
+	if u.def.jab <= 0 or u.def.boss or u.state != "idle":
+		return
+	var gap := u.pos.distance_to(pos) - u.def.radius - HERO_R
+	if u.jab_t < 0.0:
+		if u.jab_cd <= 0.0 and gap <= JAB_REACH:
+			u.jab_t = JAB_WIND
+			u.jab_cd = JAB_EVERY
+		return
+	u.jab_t -= DT
+	if u.jab_t >= 0.0:
+		return
+	u.jab_t = -1.0
+	ev("jab", {"u": u.id})
+	if gap > JAB_REACH + 0.3 or inv > 0.0:     # 물러났거나 구르는 중이면 빗나간다. 회피 성공으로 치지는 않는다
+		return
+	var n := turns                             # 왕의 무게는 예고가 있는 공격만 센다
+	hurt(maxi(1, roundi(u.def.jab * foe_dmg)), u, u.name, u.pos, false, true)
+	turns = n
 
 
 func _pick(u: Unit, dist: float) -> Dictionary:

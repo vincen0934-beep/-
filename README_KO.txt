@@ -31,6 +31,7 @@
   출혈, 화상, 냉기, 벼락      scripts/combat/fight.gd 위쪽
   병사 기본 능력치, 상점 값   scripts/run_state.gd 위쪽
   막기, 회피, 정확한 방어     scripts/combat/fight.gd 위쪽
+  일반 몬스터의 평타          피해는 make_data.gd 의 jab (안 적으면 2), 간격과 거리는 fight.gd 위쪽의 JAB_
   튕기기 횟수, 값, 감속       scripts/combat/fight.gd 위쪽의 FLICK_, 강한 공격 기준은 STRONG_DMG
   자동 병사의 전술            scripts/combat/auto_ai.gd
   악마의 대사                 scripts/main.gd 의 LINES

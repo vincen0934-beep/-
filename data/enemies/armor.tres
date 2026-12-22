@@ -12,6 +12,7 @@ max_hp = 125
 armor = 1
 radius = 0.5
 special = "riposte"
+jab = 3
 behavior = "먼저 버려진 병사. 네 번 맞을 때마다 곧바로 크게 휘둘러 되받아친다."
 danger = "되받아치기: 0.9초 뒤 넓은 부채꼴로 피해 {riposte}"
 attacks = Array[Dictionary]([{
