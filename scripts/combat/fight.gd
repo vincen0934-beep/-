@@ -43,6 +43,16 @@ const DODGE_INV := 0.25
 const DODGE_TIME := 0.32
 const DODGE_SPEED := 9.0
 const BUFFER := 0.15
+const JAB_EVERY := 1.6                     # 평타: 붙은 적이 이 간격으로 짧게 친다 (바닥 예고 없음, 방패로 막힌다)
+const JAB_WIND := 0.25                     # 팔을 들고 나서 맞을 때까지
+const JAB_REACH := 1.15                    # 몸과 몸 사이가 이보다 가까울 때
+const FLICK_MAX := 2                       # 악마의 손가락(튕기기): 일반전 한 번에 쓸 수 있는 횟수
+const FLICK_FREE := 1                      # 그중 공짜인 횟수
+const FLICK_COST := 5                      # 그다음부터 드는 영혼 조각 (전투가 끝날 때 RunState 가 뺀다)
+const FLICK_STUN := 0.5
+const FLICK_PUSH := 2.2                    # 병사 반대쪽으로 밀려나는 거리
+const FLICK_SLOW := 0.4                    # 강한 공격을 준비하는 동안의 전투 속도 (튕길 수 있을 때만)
+const STRONG_DMG := 10                     # 강한 공격 = 방어 불가이거나 기본 피해가 이만큼 이상
 const MAX_WIND := 2                        # 동시에 공격을 준비하는 적의 수 (피할 틈을 남긴다)
 
 
@@ -76,6 +86,8 @@ class Unit:
 	var link: Unit = null                  # 보스의 다른 부분: 맞으면 본체 체력이 준다
 	var hits := 0                          # 되받아치기용
 	var forced := ""                       # 다음에 반드시 쓸 공격
+	var jab_cd := 0.8                      # 다음 평타까지
+	var jab_t := -1.0                      # 평타를 휘두르는 중. 음수면 아님
 	var hidden := false                    # 뛰어올라 때릴 수 없음
 	var side := 1.0
 
@@ -157,6 +169,9 @@ var events: Array = []                     # 화면과 소리가 가져가는 �
 var next_id := 1
 var boss_fight := false
 var foe_dmg := 1.0
+var purse := 0                             # 이 전투에서 쓸 수 있는 영혼 조각 (main 이 넣는다)
+var flicks := 0                            # 튕긴 횟수
+var flick_spent := 0                       # 전투가 끝나면 낼 영혼 조각
 var practice := false                      # 보스 등장 전 시험 시간: 적이 없어도 끝나지 않는다
 
 # ---- 병사
@@ -315,6 +330,58 @@ func step(it: Dictionary) -> void:
 		fires.clear()
 		sched.clear()
 		ev("win")
+
+
+# ================================================================ 악마의 손가락: 튕기기 (일반전만)
+## 난수를 쓰지 않는다. 한 번도 튕기지 않으면 전투는 이 기능이 없을 때와 똑같이 흘러간다
+func flick_left() -> int:
+	return maxi(0, FLICK_MAX - flicks)
+
+
+func flick_cost() -> int:
+	return 0 if flicks < FLICK_FREE else FLICK_COST
+
+
+func flick_ready() -> bool:                    # 횟수와 조각이 남아 있는가
+	return not boss_fight and not practice and result == 0 and flick_left() > 0 and purse - flick_spent >= flick_cost()
+
+
+func flickable(u: Unit) -> bool:               # 튕길 수 있는 대상인가
+	return not boss_fight and u != null and u.touchable() and not u.def.fixed and not u.def.boss
+
+
+func can_flick(u: Unit) -> bool:
+	return flick_ready() and flickable(u)
+
+
+func flick(u: Unit) -> bool:
+	if not can_flick(u):
+		return false
+	flick_spent += flick_cost()
+	flicks += 1
+	var from := u.pos
+	var d := u.pos - pos
+	var dir := d.normalized() if d.length() > 0.01 else face
+	u.pos = (u.pos + dir * FLICK_PUSH).clamp(-HALF + Vector2.ONE * u.def.radius, HALF - Vector2.ONE * u.def.radius)
+	u.pos.y = minf(u.pos.y, u.def.reach_max)
+	var cut := u.state == "wind"
+	_cancel(u)
+	u.stun = maxf(u.stun, FLICK_STUN)
+	if u.state != "open" or u.st < FLICK_STUN:
+		_open(u, FLICK_STUN)
+	ev("flick", {"u": u.id, "from": from, "pos": u.pos, "dir": dir, "cut": cut})
+	return true
+
+
+static func strong(a: Dictionary) -> bool:
+	return a.get("unblock", false) or int(a.get("dmg", 0)) >= STRONG_DMG
+
+
+## 화면이 전투를 흘려보내는 빠르기. 걸음 수만 달라지고 판정은 그대로다
+func pace() -> float:
+	if flick_ready() and units.any(func(u): return u.state == "wind" and strong(u.atk) and flickable(u)):
+		return FLICK_SLOW
+	return 1.0
 
 
 # ================================================================ 병사
@@ -974,6 +1041,9 @@ func _step_unit(u: Unit) -> void:
 	u.chill_cd = maxf(0.0, u.chill_cd - DT)
 	if u.def.fixed:
 		return
+	u.jab_cd = maxf(0.0, u.jab_cd - DT)
+	if u.state != "idle":                      # 준비 공격을 시작했거나 기절하면 평타는 끊긴다
+		u.jab_t = -1.0
 	match u.state:
 		"enter":
 			if u.st <= 0.0:
@@ -982,6 +1052,7 @@ func _step_unit(u: Unit) -> void:
 		"idle":
 			u.cd -= DT
 			_think(u)
+			_jab(u)
 		"wind":
 			if u.atk.get("track_now", 0.0) > 0.0:
 				u.atk["track_now"] -= DT
@@ -1060,6 +1131,28 @@ func _think(u: Unit) -> void:
 			if s.length() < m and s.length() > 0.01:
 				v += s.normalized() * (m - s.length()) * 1.6
 	u.pos += v.limit_length(1.0) * u.def.speed * DT
+
+
+## 평타: 예고가 있는 공격 사이사이, 붙어 있으면 약하게 친다
+func _jab(u: Unit) -> void:
+	if u.def.jab <= 0 or u.def.boss or u.state != "idle":
+		return
+	var gap := u.pos.distance_to(pos) - u.def.radius - HERO_R
+	if u.jab_t < 0.0:
+		if u.jab_cd <= 0.0 and gap <= JAB_REACH:
+			u.jab_t = JAB_WIND
+			u.jab_cd = JAB_EVERY
+		return
+	u.jab_t -= DT
+	if u.jab_t >= 0.0:
+		return
+	u.jab_t = -1.0
+	ev("jab", {"u": u.id})
+	if gap > JAB_REACH + 0.3 or inv > 0.0:     # 물러났거나 구르는 중이면 빗나간다. 회피 성공으로 치지는 않는다
+		return
+	var n := turns                             # 왕의 무게는 예고가 있는 공격만 센다
+	hurt(maxi(1, roundi(u.def.jab * foe_dmg)), u, u.name, u.pos, false, true)
+	turns = n
 
 
 func _pick(u: Unit, dist: float) -> Dictionary:

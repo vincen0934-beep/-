@@ -137,20 +137,20 @@ func _initialize() -> void:
 	enemy("lancer", "녹슨 창병", {"max_hp": 18, "speed": 1.7, "size": 1.0,
 		"behavior": "멀찍이 서서 창을 뒤로 뺐다가 똑바로 찌른다.", "danger": "찌르기: 바닥에 직선이 그어지고 1.2초 뒤 피해 {thrust}"},
 		[{"id": "thrust", "name": "찌르기", "shape": "line", "wind": 1.2, "dmg": 6, "len": 4.2, "wid": 0.9, "open": 1.0, "rest": 0.7, "cd": 0.9, "min": 0.0, "max": 3.4, "w": 1.0, "cue": "thrust"}])
-	enemy("starved", "굶은 자", {"max_hp": 18, "speed": 2.6, "size": 1.0, "radius": 0.38,
+	enemy("starved", "굶은 자", {"max_hp": 18, "speed": 2.6, "jab": 1, "size": 1.0, "radius": 0.38,
 		"behavior": "떼 지어 달려들어 손톱으로 할퀸다.", "danger": "할퀴기: 0.7초 웅크린 뒤 앞쪽을 긁어 피해 {claw}"},
 		[{"id": "claw", "name": "할퀴기", "shape": "arc", "wind": 0.7, "dmg": 4, "rad": 1.9, "ang": 55.0, "open": 0.8, "rest": 0.5, "cd": 1.1, "min": 0.0, "max": 1.5, "w": 1.0, "cue": "claw"}])
-	enemy("crossbow", "석궁병", {"max_hp": 15, "speed": 1.7, "keep": 6.5, "ranged": true,
+	enemy("crossbow", "석궁병", {"max_hp": 15, "speed": 1.7, "jab": 1, "keep": 6.5, "ranged": true,
 		"behavior": "뒤로 물러나며 화살을 쏜다. 붙으면 약하다.", "danger": "저격: 1.1초 조준한 뒤 곧게 날아와 피해 {bolt}"},
 		[{"id": "bolt", "name": "저격", "shape": "bolt", "wind": 1.1, "dmg": 6, "len": 14.0, "wid": 0.35, "open": 0.4, "rest": 0.4, "cd": 1.7, "min": 0.0, "max": 13.0, "w": 1.0, "cue": "aim"}])
-	enemy("butcher", "갈고리 백정", {"max_hp": 100, "speed": 1.6, "size": 1.12, "radius": 0.6, "special": "rage",
+	enemy("butcher", "갈고리 백정", {"max_hp": 100, "speed": 1.6, "jab": 3, "size": 1.12, "radius": 0.6, "special": "rage",
 		"behavior": "느리게 다가와 넓게 휘두른다. 체력이 절반 아래로 떨어지면 빨라진다.", "danger": "내려찍기: 바닥에 원이 그려지고 1.3초 뒤 피해 {chop}, 방어 불가"},
 		[{"id": "swing", "name": "큰 칼 휘두르기", "shape": "arc", "wind": 1.0, "dmg": 7, "rad": 2.6, "ang": 75.0, "open": 1.0, "rest": 0.6, "cd": 0.9, "min": 0.0, "max": 2.0, "w": 2.0, "cue": "sweep"},
 		{"id": "chop", "name": "내려찍기", "shape": "circle", "wind": 1.3, "dmg": 11, "rad": 1.7, "unblock": true, "open": 1.6, "rest": 0.8, "cd": 1.0, "min": 0.0, "max": 3.2, "w": 1.0, "cue": "slam"}])
 	enemy("nailer", "못 든 시종", {"max_hp": 42, "speed": 1.9,
 		"behavior": "어깨를 뒤로 당겼다가 긴 못을 찌른다. 이 막의 보스와 같은 동작이다.", "danger": "못 찌르기: 직선 1.2초 뒤 피해 {nail}. 정확히 막으면 비틀거린다"},
 		[{"id": "nail", "name": "못 찌르기", "shape": "line", "wind": 1.2, "dmg": 7, "len": 4.6, "wid": 1.0, "open": 1.5, "rest": 0.7, "cd": 1.0, "min": 0.0, "max": 3.6, "w": 1.0, "cue": "thrust"}])
-	enemy("hammerer", "망치 든 시종", {"max_hp": 50, "speed": 1.6, "size": 1.05, "radius": 0.45,
+	enemy("hammerer", "망치 든 시종", {"max_hp": 50, "speed": 1.6, "jab": 3, "size": 1.05, "radius": 0.45,
 		"behavior": "종소리에 맞춰 망치를 내려찍는다. 이 막의 보스와 같은 동작이다.", "danger": "내려찍기: 종이 두 번 울린 직후 피해 {hammer}, 방어 불가. 빗나가면 망치가 박힌다"},
 		[{"id": "hammer", "name": "망치 내려찍기", "shape": "circle", "wind": 1.6, "dmg": 9, "rad": 1.7, "unblock": true, "bells": [0.4, 1.4], "open": 2.0, "rest": 0.8, "cd": 1.1, "min": 0.0, "max": 3.0, "w": 1.0, "cue": "slam"}])
 	enemy("executioner", "못 박는 자", {"max_hp": 220, "speed": 1.5, "size": 2.9, "radius": 1.0, "boss": true, "special": "nails", "phases": [0.5],
@@ -170,7 +170,7 @@ func _initialize() -> void:
 			"steps": [{"at": 0.0, "dur": 1.0, "k": "arc", "from": "self"}, {"at": 0.55, "dur": 1.0, "k": "arc", "from": "self", "rot": 180.0}]}])
 	# ------------------------------------------------ 적: 2막
 	enemy("knot", "매듭", {"max_hp": 7, "radius": 0.45, "fixed": true, "behavior": "끊으면 실이 풀린다."}, [])
-	enemy("spinner", "실 잣는 아이", {"special": "weaver", "max_hp": 44, "speed": 1.8, "keep": 5.0, "ranged": true, "radius": 0.35,
+	enemy("spinner", "실 잣는 아이", {"special": "weaver", "max_hp": 44, "speed": 1.8, "jab": 1, "keep": 5.0, "ranged": true, "radius": 0.35,
 		"behavior": "붉은 실로 길을 막는다. 가운데 매듭을 끊으면 실이 풀리고 아이가 비틀거린다.", "danger": "실 조이기: 매듭을 두고 6초가 지나면 실이 조여 피해 {thread}, 방어 불가"},
 		[{"id": "thread", "name": "실 조이기", "shape": "thread", "wind": 0.9, "dmg": 8, "life": 6.0, "span": 3.6, "unblock": true, "open": 2.0, "rest": 0.5, "cd": 4.5, "min": 0.0, "max": 13.0, "w": 1.0, "cue": "weave"},
 		{"id": "prick", "name": "북 찌르기", "shape": "arc", "wind": 0.7, "dmg": 5, "rad": 1.7, "ang": 45.0, "open": 0.8, "rest": 0.5, "cd": 1.2, "min": 0.0, "max": 1.3, "w": 2.0, "cue": "claw"}])
@@ -205,7 +205,7 @@ func _initialize() -> void:
 	enemy("hand", "기어다니는 손", {"max_hp": 30, "speed": 3.0, "radius": 0.5, "size": 1.25,
 		"behavior": "악마의 손에서 떨어져 나온 손. 손톱으로 기어와 덮친다. 여럿이 번갈아 뛴다.", "danger": "덮치기: 짧은 직선 0.9초 뒤 뛰어들어 피해 {pounce}"},
 		[{"id": "pounce", "name": "덮치기", "shape": "dash", "wind": 0.9, "dmg": 8, "len": 3.6, "wid": 1.0, "open": 1.1, "rest": 0.6, "cd": 1.5, "min": 0.0, "max": 3.2, "w": 1.0, "cue": "claw"}])
-	enemy("armor", "버려진 병사", {"max_hp": 125, "armor": 1, "speed": 2.0, "size": 1.12, "radius": 0.5, "special": "riposte",
+	enemy("armor", "버려진 병사", {"max_hp": 125, "armor": 1, "speed": 2.0, "jab": 3, "size": 1.12, "radius": 0.5, "special": "riposte",
 		"behavior": "먼저 버려진 병사. 네 번 맞을 때마다 곧바로 크게 휘둘러 되받아친다.", "danger": "되받아치기: 0.9초 뒤 넓은 부채꼴로 피해 {riposte}"},
 		[{"id": "thrust", "name": "큰 검 찌르기", "shape": "line", "wind": 1.1, "dmg": 10, "len": 4.4, "wid": 1.0, "open": 1.3, "rest": 0.7, "cd": 1.0, "min": 0.0, "max": 3.4, "w": 1.0, "cue": "thrust"},
 		{"id": "riposte", "name": "되받아치기", "shape": "arc", "wind": 0.9, "dmg": 10, "rad": 2.8, "ang": 85.0, "open": 1.2, "rest": 0.6, "cd": 0.8, "min": 0.0, "max": 2.2, "w": 0.6, "cue": "sweep"}])

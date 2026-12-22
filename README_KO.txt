@@ -10,6 +10,7 @@
   걷기      WASD, 마우스, E (문 열기, 앉기)
   탁자      마우스 클릭 / 오른쪽 버튼 드래그로 둘러보기
   일반전    병사가 알아서 싸운다. 휠로 확대, 1배속 / 2배속
+            적을 왼쪽 클릭하면 악마의 손가락이 튕긴다 (전투마다 2번, 첫 번째 무료, 다음은 영혼 조각 5개)
   보스전    WASD 이동, 마우스 시점, 왼쪽 클릭 공격, 오른쪽 클릭 방어, Space 회피
   Esc       멈춤, 설정, 연출 건너뛰기
 
@@ -30,6 +31,8 @@
   출혈, 화상, 냉기, 벼락      scripts/combat/fight.gd 위쪽
   병사 기본 능력치, 상점 값   scripts/run_state.gd 위쪽
   막기, 회피, 정확한 방어     scripts/combat/fight.gd 위쪽
+  일반 몬스터의 평타          피해는 make_data.gd 의 jab (안 적으면 2), 간격과 거리는 fight.gd 위쪽의 JAB_
+  튕기기 횟수, 값, 감속       scripts/combat/fight.gd 위쪽의 FLICK_, 강한 공격 기준은 STRONG_DMG
   자동 병사의 전술            scripts/combat/auto_ai.gd
   악마의 대사                 scripts/main.gd 의 LINES
   조명, 방, 카메라            scripts/stage.gd, scripts/main.gd 위쪽
@@ -45,7 +48,7 @@
 시험 (창은 화면 밖에 뜨고 소리는 나지 않는다. 저장 파일은 건드리지 않는다)
   규칙      C:\Godot\godot.exe --headless --path . -s res://tools/rules_test.gd
   실제 입력 C:\Godot\godot.exe --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 60 --disable-vsync -s res://tools/play_test.gd -- act1
-            (act1 자리에 intro skip act1 act2 act3 retry save layout ending leave)
+            (act1 자리에 intro skip flick act1 act2 act3 retry save layout ending leave)
   악마 손   C:\Godot\godot.exe --headless --path . --fixed-fps 60 -s res://tools/hand_test.gd
   수치      C:\Godot\godot.exe --headless --path . -s res://tools/balance_sim.gd -- 40 guard        (뒤에 build 를 붙이면 시너지를 모으는 판)
   화면      tools/shots.gd 첫머리 참고

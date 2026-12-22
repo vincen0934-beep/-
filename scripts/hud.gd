@@ -290,7 +290,7 @@ func _status() -> void:
 	h.add_theme_constant_override("separation", 14)
 	h.add_child(_label(r.name, 23, INK, f_title))
 	h.add_child(_label("%d막 %s" % [r.act, "보스" if r.stage >= 5 else "%d/4" % r.stage], 15, DIM))
-	h.add_child(_label("조각 %d" % r.shards, 18, Color(0.62, 0.86, 1.0), f_bold))
+	h.add_child(_label("조각 %d" % (r.shards - (m.fight.flick_spent if m.mode == "fight" and m.fight else 0)), 18, Color(0.62, 0.86, 1.0), f_bold))
 	v.add_child(h)
 	if m.mode != "fight":
 		v.add_child(_label("체력 %d / %d" % [mini(r.hp, st["max_hp"]), st["max_hp"]], 17, BAD if r.hp < st["max_hp"] * 0.35 else INK, f_bold))
@@ -822,6 +822,12 @@ func _pact() -> void:
 
 # ---------------------------------------------------------------- 전투 중
 func _fight_bar() -> void:
+	var f: Fight = m.fight
+	if f != null and not f.boss_fight:         # 튕기기: 남은 횟수와 값. 쓸 수 없으면 흐려진다
+		var c := _button("튕기기 %d/%d  %s" % [f.flick_left(), Fight.FLICK_MAX, flick_price(f)], func(): say("적에게 마우스를 올리고 왼쪽 클릭하면 튕긴다.", 3.0), f.flick_ready(), 16)
+		c.focus_mode = Control.FOCUS_NONE
+		c.tooltip_text = "적을 밀치고 %.1f초 기절시킨다. 준비하던 공격은 끊긴다.\n전투마다 %d번. 첫 번째는 무료, 다음은 영혼 조각 %d개 (전투가 끝날 때 낸다)." % [Fight.FLICK_STUN, Fight.FLICK_MAX, Fight.FLICK_COST]
+		bar.add_child(c)
 	bar.add_child(_label("휠: 가까이 보기", 14, DIM))
 	for k in [1, 2]:
 		var b := _button("%d배속" % k, func(): m.act("speed", k), true, 16)
@@ -830,6 +836,48 @@ func _fight_bar() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		bar.add_child(b)
 	bar.reset_size()
+
+
+func flick_price(f: Fight) -> String:
+	if f.flick_left() <= 0:
+		return "다 썼다"
+	return "무료" if f.flick_cost() == 0 else "조각 %d" % f.flick_cost()
+
+
+# 공격을 준비하는 적의 머리 위: 보통은 주황 느낌표, 강한 공격은 크고 붉은 마름모. 테두리가 다 차면 때린다
+func _warn(p: Vector2, u: Fight.Unit) -> void:
+	var big := Fight.strong(u.atk)
+	var r := 23.0 + 2.5 * sin(m.t * 12.0) if big else 18.0
+	var c := Color(1, 0.12, 0.2) if big else Color(1, 0.62, 0.15)
+	p.y = maxf(p.y - r - 8.0, 90.0)            # 가까이 볼 때 화면 위로 나가지 않게
+	if big:
+		var q := PackedVector2Array([p + Vector2(0, -r - 5), p + Vector2(r + 5, 0), p + Vector2(0, r + 5), p + Vector2(-r - 5, 0)])
+		overlay.draw_colored_polygon(q, Color(0.16, 0, 0.02, 0.9))
+		q.append(q[0])
+		overlay.draw_polyline(q, c, 4.0, true)
+	else:
+		overlay.draw_circle(p, r, Color(0.08, 0.04, 0, 0.85))
+	overlay.draw_arc(p, r - 3.0, -PI / 2, -PI / 2 + TAU * clampf(1.0 - u.st / maxf(u.total, 0.01), 0.0, 1.0), 32, c, 4.0, true)
+	_str(p + Vector2(0, 11 if big else 9), "!", 30 if big else 25, Color(1, 0.9, 0.85) if big else c, f_bold, true)
+
+
+# 마우스를 올린 적: 튕길 수 있으면 금색, 없으면 회색
+func _flick_mark(cam: Camera3D, f: Fight) -> void:
+	var u: Fight.Unit = m.flick_u if m.flick_u != null else m.flick_hover()
+	if u == null:
+		return
+	var on := f.can_flick(u)
+	var c := GOLD if on else Color(0.6, 0.57, 0.53, 0.8)
+	var pts := PackedVector2Array()
+	for i in 33:
+		pts.append(cam.unproject_position(Stage.at(u.pos + Vector2.from_angle(TAU * i / 32.0) * (u.def.radius + 0.45), 0.05)))
+	overlay.draw_polyline(pts, Color(0, 0, 0, 0.7), 6.0, true)
+	overlay.draw_polyline(pts, c, 3.0, true)
+	var low := pts[0]
+	for q in pts:
+		if q.y > low.y:
+			low = q
+	_str(low + Vector2(0, 20), "튕기기 · %s" % flick_price(f) if on or f.flick_left() <= 0 else "조각이 모자란다 (%d)" % f.flick_cost(), 15, c, f_bold, true)
 
 
 # ================================================================ 타이틀, 결과
@@ -1102,10 +1150,13 @@ func _draw_overlay() -> void:
 			var s := cam.unproject_position(q)
 			_hp_bar(s - Vector2(26, 0), 52, 5, float(u.hp) / u.max_hp, Color(0.8, 0.15, 0.1))
 			_marks(s + Vector2(30, 7), u, f, 13)
+			if u.state == "wind":
+				_warn(s, u)
 			if u.stun > 0.0:
 				_str(s - Vector2(0, 8), "기절", 13, Color(1, 0.95, 0.55), f_bold, true)
 			elif u.state == "open":
 				_str(s - Vector2(0, 8), "빈틈", 13, GOLD, f_bold, true)
+		_flick_mark(cam, f)
 		var hs := cam.unproject_position(Stage.at(f.pos + Vector2(0, 0.9), 0.0))
 		_hp_bar(hs - Vector2(34, 0), 68, 7, float(f.hp) / f.max_hp, Color(0.35, 0.85, 0.4) if f.hp > f.max_hp * 0.35 else Color(0.95, 0.55, 0.15))
 		_str(hs + Vector2(0, 21), "%d%s" % [f.hp, " +%d" % f.ward if f.ward > 0 else ""], 15, INK, f_bold, true)

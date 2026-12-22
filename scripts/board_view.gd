@@ -33,6 +33,9 @@ var hand_tip := Vector3.ZERO
 var texts: Array = []
 var font: Font
 var scars := 0
+var finger_t := -1.0                       # 튕긴 뒤 악마의 손이 머무는 시간. 음수면 손이 와 있지 않다
+
+const FINGER_STAY := 0.4
 
 signal said(k: String, d: Dictionary)      # 사건을 main 에 알린다
 
@@ -81,6 +84,7 @@ func clear() -> void:
 	texts = []
 	struck = {}
 	fight = null
+	finger_t = -1.0
 	stage.devil.release()
 	stage.devil.hold_l = null
 	stage.devil.reach = 0.0
@@ -177,6 +181,7 @@ func update(delta: float) -> void:
 	if not fp:
 		_hero_pose(delta)
 	_units(delta)
+	_finger(delta)
 	_teles()
 	_bolts()
 	_ropes()
@@ -351,6 +356,9 @@ func _units(delta: float) -> void:
 				want = Figure.open_pose(t)
 			_:
 				g.position.y = Stage.FLOOR
+		if u.jab_t >= 0.0:                     # 평타: 짧게 팔을 든다
+			want = Figure.wind_pose(_jab_cue(u), 1.0)
+			sp = 20.0
 		if struck.has(u.id):
 			struck[u.id]["t"] -= delta
 			if struck[u.id]["t"] > 0.0:
@@ -360,6 +368,30 @@ func _units(delta: float) -> void:
 				struck.erase(u.id)
 		g.hurt_a = clampf(1.0 - u.hp / (u.max_hp * 0.4), 0.0, 0.7)
 		g.pose(delta, want, sp)
+
+
+# 평타의 몸짓: 그 적이 가까이서 쓰는 공격과 같은 팔을 쓴다
+func _jab_cue(u: Fight.Unit) -> String:
+	var c: String = u.def.attacks[-1].get("cue", "claw") if not u.def.attacks.is_empty() else "claw"
+	return c if c in ["thrust", "claw", "sweep"] else "sweep"
+
+
+# 튕기기: 악마의 오른손이 적 앞으로 내려와 검지를 엄지에 건다. 튕기는 것은 "flick" 사건에서
+func finger_down(u: Fight.Unit) -> void:
+	var d := stage.devil
+	finger_t = 9.0
+	d.hold_at(Stage.at(u.pos - Vector2(0, 1.7), 1.5 * u.def.size), "cocked", 0.035, true)
+	sfx.play("swing", 2.0, 0.6)
+
+
+func _finger(delta: float) -> void:
+	if finger_t < 0.0:
+		return
+	var d := stage.devil
+	finger_t -= delta
+	if finger_t < 0.0:
+		d.release()
+		d.reach = 0.0
 
 
 # 3막: 실제 악마의 오른손을 판정 자리로 끌어온다
@@ -679,6 +711,20 @@ func _event(e: Dictionary) -> void:
 			sfx.play("clang", -4.0, 0.7)
 			shake = maxf(shake, 0.2)
 			text(e["pos"], "기절", Color(1, 0.95, 0.55), 1.1)
+		"jab":
+			struck[e["u"]] = {"cue": _jab_cue(fight.units.filter(func(u): return u.id == e["u"])[0]), "t": 0.2}
+			sfx.play("swing", -2.0, 1.35)
+		"flick":
+			var d := stage.devil
+			d.hold_at(d.to_world(d.hands["R"]["pos"]), "flick", 0.035)      # 손목은 그대로 두고 손가락만 편다
+			finger_t = FINGER_STAY
+			sfx.play("slam", -6.0, 1.7)
+			sfx.play("tumble", -2.0, 1.3)
+			shake = maxf(shake, 0.3)
+			_flash(e["u"])
+			burst(e["from"], 1.1, Color(1, 0.75, 0.35), 16, true)
+			ring(e["from"], 1.3, Color(1, 0.6, 0.25))
+			text(e["pos"] + Vector2(0, -1.5), "공격 끊음!" if e["cut"] else "튕!", Color(1, 0.8, 0.35), 1.1)
 		"switch":
 			text(fight.pos + Vector2(0, -0.6), {"charge": "돌격!", "guard": "수비!", "hunt": "사냥!"}[e["tac"]], Color(1, 0.85, 0.4), 1.2)
 		"die":

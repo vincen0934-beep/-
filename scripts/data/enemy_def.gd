@@ -15,6 +15,7 @@ extends Resource
 @export var ranged := false
 @export var fixed := false                 ## 움직이지 않는 것 (매듭)
 @export var special := ""
+@export var jab := 2                       ## 평타: 붙었을 때 예고 없이 치는 피해 (0 = 없음. 보스와 고정된 것은 치지 않는다)
 @export var reach_max := 99.0              ## 이 y 보다 앞으로는 나오지 못한다 (악마의 손)
 @export_multiline var behavior := ""       ## 준비 화면: 핵심 행동
 @export_multiline var danger := ""         ## 준비 화면: 위험한 공격

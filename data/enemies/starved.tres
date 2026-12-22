@@ -10,6 +10,7 @@ model = "starved"
 max_hp = 18
 speed = 2.6
 radius = 0.38
+jab = 1
 behavior = "떼 지어 달려들어 손톱으로 할퀸다."
 danger = "할퀴기: 0.7초 웅크린 뒤 앞쪽을 긁어 피해 {claw}"
 attacks = Array[Dictionary]([{

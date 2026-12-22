@@ -13,6 +13,7 @@ radius = 0.35
 keep = 5.0
 ranged = true
 special = "weaver"
+jab = 1
 behavior = "붉은 실로 길을 막는다. 가운데 매듭을 끊으면 실이 풀리고 아이가 비틀거린다."
 danger = "실 조이기: 매듭을 두고 6초가 지나면 실이 조여 피해 {thread}, 방어 불가"
 attacks = Array[Dictionary]([{

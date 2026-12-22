@@ -66,11 +66,121 @@ func _initialize() -> void:
 	_combat()
 	_sets()
 	_tactics()
+	_flick()
+	_jabs()
 	_loops()
 	_save()
 	_data()
 	print("\n규칙 시험 %d개 중 실패 %d개" % [n, bad])
 	quit(1 if bad else 0)
+
+
+# 일반 몬스터의 평타
+func _jabs() -> void:
+	var run := func(id: String, gap: float, boss: bool, it: Dictionary, sec: float) -> Fight:
+		var f := fight(fresh(), [{"e": id, "x": 0.0, "y": 0.0}], boss)
+		f.pos = Vector2(0, gap + f.units[0].def.radius + Fight.HERO_R)
+		f.units[0].jab_cd = 0.0
+		for i in int(sec / Fight.DT):
+			f.step(it)
+		return f
+	var idle := {"face": Vector2(0, -1)}
+	var a: Fight = run.call("butcher", 0.5, false, idle, 1.5)
+	var tele := a.teles.size()
+	ok(a.hp == 38 and tele == 0, "평타: 붙어 있으면 바닥 예고 없이 친다 (백정 3, 방어력 1)", [a.hp, tele])
+	a = run.call("butcher", 0.5, false, idle, Fight.JAB_EVERY * 2.0 + 0.5)
+	ok(a.stats["taken"].get("갈고리 백정", 0) == 6, "평타: %.1f초마다 한 번" % Fight.JAB_EVERY, a.stats["taken"])
+	a = run.call("crossbow", 3.0, false, idle, 1.0)
+	ok(a.hp == 40, "평타: 떨어져 있으면 닿지 않는다", a.hp)
+	a = run.call("butcher", 0.5, false, {"face": Vector2(0, -1), "block": true}, 1.0)
+	ok(a.hp >= 39 and a.cnt["block"] == 1, "평타: 방패로 막을 수 있다", [a.hp, a.cnt["block"]])
+	a = run.call("executioner", 0.5, true, idle, 3.0)
+	ok(a.hp == 40, "평타: 보스는 치지 않는다", a.hp)
+	var f := fight(fresh(), [{"e": "butcher", "x": 0.0, "y": 0.0}])
+	f.pos = Vector2(0, 1.5)
+	f.turns = 3
+	f.units[0].jab_cd = 0.0
+	f.step({})
+	var up: bool = f.units[0].jab_t >= 0.0
+	f.flick(f.units[0])
+	for i in 60:
+		f.step({})
+	ok(up and f.hp == 40, "평타: 휘두르는 중에 튕기면 끊긴다", [up, f.hp])
+	f.units[0].pos = f.pos + Vector2(0, -1.3)
+	f.units[0].state = "idle"
+	f.units[0].cd = 999.0
+	f.units[0].jab_cd = 0.0
+	for i in 60:
+		f.step({})
+	ok(f.hp < 40 and f.turns == 3, "평타: 왕의 무게가 센 수를 되돌리지 않는다", [f.hp, f.turns])
+
+
+# 악마의 손가락: 튕기기
+func _flick() -> void:
+	var r := fresh()
+	var f := fight(r, [{"e": "hammerer", "x": 0.0, "y": 0.0}])
+	var u: Fight.Unit = f.units[0]
+	f.pos = Vector2(0, 2.0)
+	f._begin(u, u.def.attacks[0])
+	for i in 12:
+		f.step({})
+	var ready: bool = u.state == "wind" and f.teles.size() == 1 and f.pace() == Fight.FLICK_SLOW
+	var y0 := u.pos.y
+	var hp0 := f.hp
+	ok(f.flick(u) and ready and f.teles.is_empty() and u.state == "open", "튕기기: 준비하던 공격과 바닥 예고가 사라진다", [ready, f.teles.size(), u.state])
+	ok(is_equal_approx(y0 - u.pos.y, Fight.FLICK_PUSH), "튕기기: 병사 반대쪽으로 밀려난다", y0 - u.pos.y)
+	var n := 0
+	while u.stun > 0.0 and n < 600:
+		f.step({})
+		n += 1
+		if u.stun > 0.0 and u.state != "open":
+			n = 9999
+	ok(absf(n * Fight.DT - Fight.FLICK_STUN) < 0.03, "튕기기: %.1f초 동안 기절해 아무것도 못 한다" % Fight.FLICK_STUN, n * Fight.DT)
+	u.cd = 999.0
+	u.jab_cd = 999.0
+	for i in 180:
+		f.step({})
+	ok(f.hp == hp0 and f.take_events().filter(func(e): return e["k"] == "boom").is_empty(), "튕기기: 끊긴 공격은 나중에도 터지지 않는다", [hp0, f.hp])
+	# 실을 잣는 중에 끊으면 실이 걸리지 않고, 이어지는 공격도 남지 않는다
+	var w := fight(r, [{"e": "spinner", "x": 0.0, "y": -3.0}])
+	w._begin(w.units[0], w.units[0].def.attacks[0])
+	w.step({})
+	w.flick(w.units[0])
+	w.units[0].cd = 999.0
+	for i in 90:
+		w.step({})
+	ok(w.walls.is_empty(), "튕기기: 실 조이기도 끊긴다", w.walls.size())
+	# 횟수와 조각
+	f = fight(r, [{"e": "butcher", "x": 0.0, "y": 0.0}])
+	u = f.units[0]
+	f.purse = Fight.FLICK_COST - 1
+	var first := f.flick(u)
+	ok(first and f.flick_spent == 0 and not f.flick_ready() and not f.flick(u) and f.flicks == 1, "튕기기: 첫 번째는 무료, 조각이 모자라면 두 번째는 안 된다", [first, f.flick_spent, f.flicks])
+	f._begin(u, u.def.attacks[1])
+	ok(Fight.strong(u.atk) and f.pace() == 1.0, "튕기기: 쓸 수 없으면 강한 공격에도 느려지지 않는다")
+	f.purse = 99
+	ok(f.flick(u) and f.flick_spent == Fight.FLICK_COST and not f.flick(u) and f.flicks == Fight.FLICK_MAX, "튕기기: 두 번째는 조각 %d개, 세 번째는 없다" % Fight.FLICK_COST, [f.flick_spent, f.flicks])
+	# 쓸 수 없는 대상
+	var b := fight(r, [{"e": "executioner", "x": 0.0, "y": -3.0}], true)
+	ok(not b.flick(b.units[0]) and b.flicks == 0 and b.pace() == 1.0, "튕기기: 보스전에서는 쓸 수 없다")
+	var c := fight(r, [{"e": "executioner", "x": 0.0, "y": -3.0}, {"e": "knot", "x": 2.0, "y": 0.0}, {"e": "lancer", "x": -2.0, "y": 0.0}])
+	c.units[2].state = "enter"
+	ok(not c.flick(c.units[0]) and not c.flick(c.units[1]) and not c.flick(c.units[2]) and not c.flick(null) and c.flicks == 0, "튕기기: 보스, 매듭, 아직 올라오는 적에게는 쓸 수 없다")
+	# 조각은 전투가 끝날 때 나간다. 도중에 나가면 전투 전으로 돌아가고 조각도 그대로다
+	var s := fresh()
+	s.shards = 7
+	s.begin_fight()
+	ok(int(s.to_dict()["shards"]) == 7 and s.to_dict()["phase"] == "prep", "튕기기: 전투 도중의 저장에는 조각이 그대로 남는다")
+	s.finish_fight(true, 30, "", Fight.FLICK_COST)
+	ok(s.shards == 7 - Fight.FLICK_COST + s.last_gain, "튕기기: 조각은 전투가 끝날 때 한 번 빠진다", [s.shards, s.last_gain])
+	var strongs := []
+	for id in DB.enemies:
+		if not DB.enemy(id).boss:
+			for a in DB.enemy(id).attacks:
+				if Fight.strong(a):
+					strongs.append("%s/%s" % [id, a["id"]])
+	strongs.sort()
+	ok(strongs == ["armor/riposte", "armor/thrust", "butcher/chop", "hammerer/hammer", "knotter/thread", "spinner/thread"], "강한 공격: 방어 불가이거나 기본 피해 10 이상", strongs)
 
 
 func _same() -> void:

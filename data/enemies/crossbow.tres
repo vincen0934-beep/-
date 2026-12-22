@@ -11,6 +11,7 @@ max_hp = 15
 speed = 1.7
 keep = 6.5
 ranged = true
+jab = 1
 behavior = "뒤로 물러나며 화살을 쏜다. 붙으면 약하다."
 danger = "저격: 1.1초 조준한 뒤 곧게 날아와 피해 {bolt}"
 attacks = Array[Dictionary]([{
