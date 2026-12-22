@@ -1,6 +1,6 @@
 extends SceneTree
 ## 실제 게임 화면을 띄우고 진짜 키, 마우스 입력과 버튼 클릭으로 진행해 본다 (화면 밖 창).
-## godot --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 60 --disable-vsync -s res://tools/play_test.gd -- <intro|skip|chair|flick|act1|act2|act3|retry|save|layout|ending|leave>
+## godot --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 60 --disable-vsync -s res://tools/play_test.gd -- <intro|skip|chair|flick|act1|act2|act3|retry|save|layout|ending|leave|menu>
 ## 보스전은 사람이 아니라 봇이 키보드와 마우스 입력을 넣는다. 저장은 시험용 파일에만 한다.
 
 var m
@@ -52,6 +52,7 @@ func go() -> void:
 		"layout": await layout()
 		"ending", "ending2", "ending3", "ending4": await ending()
 		"leave": await leave()
+		"menu": await menu()
 	print("%s: %d개 중 실패 %d개" % [tag, n, bad])
 	wipe()
 	quit(1 if bad else 0)
@@ -128,13 +129,18 @@ func press(b: Button) -> void:
 	await frames(3)
 
 
+# 처음 화면의 글자는 그림이라 이름을 따로 갖고 있다
+func label(b: Button) -> String:
+	return b.text if b.text != "" else b.accessibility_name
+
+
 func click(text: String, quiet := false) -> bool:
 	for b in buttons():
-		if b.text.begins_with(text) and not b.disabled:
+		if label(b).begins_with(text) and not b.disabled:
 			await press(b)
 			return true
 	if not quiet:
-		ok(false, "버튼 없음: " + text, buttons().map(func(b): return b.text))
+		ok(false, "버튼 없음: " + text, buttons().map(label))
 	return false
 
 
@@ -248,7 +254,7 @@ func walk_in() -> void:
 
 func intro() -> void:
 	ok(m.mode == "title" and not m.has_save(), "처음 화면, 저장 없음")
-	await click("새 판")
+	await click("게임 시작")
 	await look_around()
 	await walk_in()
 	await to_first_table()
@@ -318,7 +324,7 @@ func chair() -> void:
 
 func skip() -> void:
 	# 가: 누운 채로 건너뛰기
-	await click("새 판")
+	await click("게임 시작")
 	await frames(30)
 	await tap(KEY_ESCAPE)
 	ok(m.paused, "연출 중 Esc 로 멈춘다")
@@ -330,6 +336,7 @@ func skip() -> void:
 	# 나: 걷는 도중 건너뛰기
 	m.act("title")
 	await frames(10)
+	await click("설정")
 	await click("도입부터 다시 보기")
 	await until(func(): return m.mode == "walk", "걷기", 1500)
 	await tap(KEY_ESCAPE)
@@ -342,6 +349,7 @@ func skip() -> void:
 	# 다: 끝까지 걸어서
 	m.act("title")
 	await frames(10)
+	await click("설정")
 	await click("도입부터 다시 보기")
 	await walk_in()
 	await to_first_table()
@@ -606,7 +614,7 @@ func act(a: int) -> void:
 
 # ================================================================ 죽음과 재도전
 func retry() -> void:
-	await click("새 판")
+	await click("게임 시작")
 	await frames(10)
 	m.skip()
 	await until(func(): return m.busy and m.mode == "scene" and not m.skipping, "병사")
@@ -647,6 +655,54 @@ func retry() -> void:
 	var f = m.fight
 	await click("2배속")
 	ok(m.fight == f and m.speed == 2, "재도전 뒤에도 버튼이 한 번만 먹는다")
+
+
+# ================================================================ 처음 화면
+func picked() -> String:
+	var f := root.gui_get_focus_owner()
+	return label(f) if f is Button else ""
+
+
+func hover(what: String) -> void:
+	for b in buttons():
+		if label(b) == what:
+			var e := InputEventMouseMotion.new()
+			e.position = root.get_final_transform() * b.get_global_rect().get_center()
+			e.global_position = e.position
+			Input.parse_input_event(e)
+	await frames(3)
+
+
+func menu() -> void:
+	ok(picked() == "게임 시작", "저장이 없으면 게임 시작이 골라져 있다", picked())
+	await tap(KEY_DOWN)
+	ok(picked() == "설정", "아래 키는 꺼진 이어하기를 건너뛴다", picked())
+	await hover("제작진")
+	ok(picked() == "제작진", "마우스를 올리면 골라진다", picked())
+	await hover("이어하기")
+	ok(picked() == "제작진", "꺼진 이어하기는 골라지지 않는다", picked())
+	await click("제작진")
+	ok(m.hud.modal.visible, "제작진 창이 열린다")
+	await tap(KEY_DOWN)
+	ok(not picked() in ["게임 시작", "설정", "제작진", "게임 종료"], "창이 열려 있으면 뒤의 글자는 골라지지 않는다", picked())
+	await tap(KEY_ESCAPE)
+	ok(not m.hud.modal.visible and picked() == "제작진", "Esc 로 닫으면 골랐던 글자로 돌아온다", picked())
+	await click("설정")
+	await click("도감")
+	await click("닫기")
+	ok(not m.hud.modal.visible and m.mode == "title", "설정에서 도감을 열고 닫는다")
+	await hover("게임 시작")
+	await tap(KEY_ENTER)
+	await frames(5)
+	ok(m.mode != "title" and m.hud.menu == null, "Enter 로 게임이 시작되고 메뉴가 사라진다", m.mode)
+	await start_at(1, 21)
+	m.save_run()
+	m.act("title")
+	await frames(5)
+	ok(picked() == "이어하기", "저장이 있으면 이어하기가 골라져 있다", picked())
+	await click("이어하기")
+	await frames(10)
+	ok(m.mode == "table", "이어하기로 탁자에 돌아온다", m.mode)
 
 
 # ================================================================ 저장
@@ -693,7 +749,7 @@ func save() -> void:
 	f.close()
 	m.to_title()
 	await frames(10)
-	ok(not m.has_save() and not buttons().any(func(x): return x.text == "이어하기"), "깨진 저장 파일이 있어도 처음 화면이 뜬다")
+	ok(not m.has_save() and not buttons().any(func(x): return label(x) == "이어하기" and not x.disabled), "깨진 저장 파일이 있어도 처음 화면이 뜬다")
 
 
 func ending() -> void:
@@ -816,6 +872,9 @@ func layout() -> void:
 		var out := []
 		m.to_title()
 		out += await check("처음")
+		m.hud.show_credits()
+		out += await check("제작진")
+		m.meta["intro_seen"] = true
 		m.hud.show_settings()
 		out += await check("설정")
 		for k in DB.enemies:

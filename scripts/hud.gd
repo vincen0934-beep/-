@@ -8,6 +8,11 @@ const DIM := Color(0.66, 0.60, 0.52)
 const GOLD := Color(1.0, 0.76, 0.38)
 const BAD := Color(1.0, 0.42, 0.33)
 const GOOD := Color(0.55, 0.9, 0.55)
+# 제작진 창: [맡은 일, 이름]
+const CREDITS := [
+	["엔진", "Godot Engine"],
+	["글꼴", "나눔고딕, 나눔명조 (네이버, SIL Open Font License)"],
+]
 
 var m                                      # main.gd
 var f_text: Font
@@ -30,6 +35,7 @@ var info: PanelContainer
 var info_box: VBoxContainer
 var modal: Control                         # 설정, 도감, 이름, 일시정지
 var center: Control                        # 타이틀, 결과
+var menu: TitleMenu                        # 처음 화면일 때만 있다
 var bar: HBoxContainer                     # 전투 중 배속 등
 var sel: Array = []                        # 고른 칸
 var card := -1                             # 고른 보상/상품
@@ -263,6 +269,7 @@ func refresh() -> void:
 	bar.visible = fight
 	info.visible = false
 	_clear(center)
+	menu = null
 	_clear(bar)
 	center.visible = m.mode in ["title", "result"]
 	if m.mode == "title":
@@ -882,29 +889,25 @@ func _flick_mark(cam: Camera3D, f: Fight) -> void:
 
 # ================================================================ 타이틀, 결과
 func _title() -> void:
-	var v := VBoxContainer.new()
-	v.position = Vector2(84, 120)
-	v.custom_minimum_size.x = 330
-	v.add_theme_constant_override("separation", 9)
-	center.add_child(v)
-	v.add_child(_label("가장 약한 영혼", 62, Color(0.98, 0.9, 0.78), f_title))
-	v.add_child(_label("악마가 던져 준 병사 하나. 얼마나 버티나 보자고.", 17, DIM))
-	var sp := Control.new()
-	sp.custom_minimum_size.y = 34
-	v.add_child(sp)
-	var list := []
-	if m.has_save():
-		list.append(["이어하기", func(): m.act("continue")])
-	list.append(["새 판", func(): m.act("new")])
-	if m.meta["intro_seen"]:
-		list.append(["도입부터 다시 보기", func(): m.act("new_intro")])
-	list += [["도감", func(): show_codex()], ["설정", func(): show_settings()], ["끝내기", func(): m.act("quit")]]
-	for x in list:
-		var b := _button(x[0], x[1], true, 20)
-		b.custom_minimum_size = Vector2(290, 46)
-		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		v.add_child(b)
+	menu = TitleMenu.new()
+	center.add_child(menu)
+	menu.setup(m.has_save())
+	menu.chosen.connect(_chosen)
+
+
+func _chosen(id: String) -> void:
+	m.sfx.play("ui")
+	match id:
+		"start":
+			m.act("new")
+		"continue":
+			m.act("continue")
+		"settings":
+			show_settings()
+		"credits":
+			show_credits()
+		"quit":
+			m.act("quit")
 
 
 func _result() -> void:
@@ -942,6 +945,8 @@ func _result() -> void:
 func _open_modal(title: String, w := 560) -> VBoxContainer:
 	_clear(modal)
 	modal.visible = true
+	if menu:
+		menu.wake(false)
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.6)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -962,6 +967,8 @@ func _open_modal(title: String, w := 560) -> VBoxContainer:
 func close_modal() -> void:
 	_clear(modal)
 	modal.visible = false
+	if menu:
+		menu.wake(true)
 
 
 func show_name() -> void:
@@ -1064,11 +1071,27 @@ func show_settings(from_pause := false) -> void:
 		c.button_pressed = m.opt[s[0]]
 		c.toggled.connect(func(x): m.set_opt(s[0], x))
 		v.add_child(c)
+	if m.mode == "title":                      # 처음 화면의 글자 그림에 없는 것
+		var h := HBoxContainer.new()
+		h.add_child(_button("도감", show_codex, true, 17))
+		if m.meta["intro_seen"]:
+			h.add_child(_button("도입부터 다시 보기", func():
+				close_modal()
+				m.act("new_intro"), true, 17))
+		v.add_child(h)
 	v.add_child(_button("닫기", func():
 		if from_pause:
 			show_pause()
 		else:
 			close_modal(), true, 19))
+
+
+func show_credits() -> void:
+	var v := _open_modal("제작진", 560)
+	for c in CREDITS:
+		v.add_child(_label(c[0], 15, DIM, f_bold))
+		v.add_child(_label(c[1], 19, INK, null, true))
+	v.add_child(_button("닫기", close_modal, true, 19))
 
 
 func show_codex() -> void:
