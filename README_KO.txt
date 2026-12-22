@@ -37,5 +37,12 @@
   수치      C:\Godot\godot.exe --headless --path . -s res://tools/balance_sim.gd -- 40 guard
   화면      tools/shots.gd 첫머리 참고
 
+같이 작업하기 (Git)
+  저장소     https://github.com/vincen0934-beep/-
+  시작       git clone 후 Godot 4.8 로 project.godot 열기 (.godot 폴더는 자동으로 다시 생긴다)
+  작업 전    git pull
+  작업       문제 하나마다 브랜치 하나. 같은 .tscn 은 한 사람만 고친다
+  .blend 원본은 저장소에 없다 (메일로 공유)
+
 글꼴: 나눔고딕, 나눔명조 (fonts/OFL.txt)
 소리: sounds/README.txt
