@@ -1,6 +1,6 @@
 extends SceneTree
 ## 실제 게임 화면을 띄우고 진짜 키, 마우스 입력과 버튼 클릭으로 진행해 본다 (화면 밖 창).
-## godot --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 60 --disable-vsync -s res://tools/play_test.gd -- <intro|skip|chair|act1|act2|act3|retry|save|layout|ending|leave>
+## godot --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 60 --disable-vsync -s res://tools/play_test.gd -- <intro|skip|chair|flick|act1|act2|act3|retry|save|layout|ending|leave>
 ## 보스전은 사람이 아니라 봇이 키보드와 마우스 입력을 넣는다. 저장은 시험용 파일에만 한다.
 
 var m
@@ -42,6 +42,7 @@ func go() -> void:
 		"intro": await intro()
 		"skip": await skip()
 		"chair": await chair()
+		"flick": await flick()
 		"act1": await act(1)
 		"phases": await phases()
 		"act2": await act(2)
@@ -373,8 +374,8 @@ func fight_once(speed := 2, noise := true) -> bool:
 			if i % 25 == 0:
 				await tap(KEY_SPACE)
 				mouse(MOUSE_BUTTON_RIGHT, i % 50 == 0)
-				mouse(MOUSE_BUTTON_LEFT, true)
-				mouse(MOUSE_BUTTON_LEFT, false)
+				mouse(MOUSE_BUTTON_LEFT, true, Vector2(8, 360))      # 적이 없는 구석 (적을 누르면 튕기기가 나간다)
+				mouse(MOUSE_BUTTON_LEFT, false, Vector2(8, 360))
 		await process_frame
 	for k in [KEY_W, KEY_D]:
 		key(k, false)
@@ -383,6 +384,67 @@ func fight_once(speed := 2, noise := true) -> bool:
 	await until(func(): return not m.busy and m.mode in ["table", "result"], "전투 뒤")
 	await frames(12)
 	return f.result == 1
+
+
+# 튕기기: 진짜 마우스로 적을 가리키고 눌러 본다
+func point(at: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = root.get_final_transform() * at
+	e.global_position = e.position
+	Input.parse_input_event(e)
+
+
+func at_unit(u: Fight.Unit) -> Vector2:
+	return m.stage.cam.unproject_position(Stage.at(u.pos, 0.9 * u.def.size))
+
+
+func flick_at(u: Fight.Unit) -> void:
+	var at := at_unit(u)
+	point(at)
+	await frames(2)
+	mouse(MOUSE_BUTTON_LEFT, true, root.get_final_transform() * at)
+	await frames(1)
+	mouse(MOUSE_BUTTON_LEFT, false, root.get_final_transform() * at)
+
+
+func flick() -> void:
+	await start_at(1, 11)
+	m.run.stage = 4                             # 못 든 시종과 망치 든 시종
+	m.run.shards = 7
+	m.run.equip[0] = "ash_armor"
+	m.to_table()
+	await frames(10)
+	await click("전투 시작")
+	var f: Fight = m.fight
+	var h: Fight.Unit = f.units[1]
+	await until(func(): return h.state == "wind", "망치 준비")
+	await frames(2)
+	ok(f.pace() == Fight.FLICK_SLOW and m.meta["flick_told"] and m.hud.sub.text == m.LINES["flick"][0], "첫 준비에 악마가 말을 걸고, 강한 공격이라 느려진다", m.hud.sub.text)
+	var s0 := f.steps
+	await frames(50)
+	ok(absi(f.steps - s0 - 20) <= 1, "50프레임에 20걸음 (0.4배)", f.steps - s0)
+	point(at_unit(h))
+	await frames(2)
+	ok(m.flick_hover() == h, "마우스를 올린 적이 표시된다")
+	mouse(MOUSE_BUTTON_RIGHT, true)
+	await frames(2)
+	ok(m.dragging and m.flick_hover() == null, "오른쪽 드래그 중에는 튕기지 않는다")
+	mouse(MOUSE_BUTTON_RIGHT, false)
+	await flick_at(h)
+	await until(func(): return f.flicks == 1, "첫 번째 튕기기", 60)
+	ok(h.state == "open" and h.stun > 0.0 and not f.teles.any(func(t): return t.owner == h), "왼쪽 클릭으로 공격이 끊기고 기절한다", [h.state, h.stun])
+	ok(m.stage.devil.hold != null and m.stage.devil.hold_pose == "flick", "악마의 손가락이 내려와 있다", m.stage.devil.hold_pose)
+	await until(func(): return m.stage.devil.hold == null, "손이 돌아감", 120)
+	await flick_at(h)
+	await until(func(): return f.flicks == 2, "두 번째 튕기기", 60)
+	ok(f.flick_spent == 5 and m.run.shards == 7 and f.pace() == 1.0, "두 번째는 조각 5개. 아직 빠지지 않았다", [f.flick_spent, m.run.shards])
+	await flick_at(h)
+	await frames(30)
+	ok(f.flicks == 2 and buttons().any(func(b): return b.text.begins_with("튕기기 0/2") and b.disabled), "세 번째는 안 되고 버튼이 흐려진다")
+	await click("2배속")
+	await until(func(): return f.result != 0, "전투 끝", 20000)
+	await until(func(): return not m.busy and m.mode in ["table", "result"], "전투 뒤")
+	ok(m.run.shards == 2 + (m.run.last_gain if f.result == 1 else 0), "전투가 끝나면 조각 5개가 빠진다", [f.result, m.run.shards, m.run.last_gain])
 
 
 func boss_once(lim := 60 * 240) -> bool:

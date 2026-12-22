@@ -9,6 +9,7 @@ const TABLE_PITCH := -19.0
 const FIGHT_POS := Vector3(0.0, 1.78, 0.50)
 const FIGHT_PITCH := -51.0
 const EYE := 1.62                          # 병사의 눈높이
+const FLICK_DROP := 0.16                    # 튕기기: 손가락이 내려오는 동안 전투가 멈추는 시간
 const DOOR_IN_Z := 6.0                     # 문(z 6.6~7.0)을 지나 이보다 안쪽이면 괴물의 방에 들어온 것
 
 # 깨어나 앉아서 둘러보기. 문을 등지고 앉는다: [좌우 각도(왼쪽 +), 위아래 각도, 돌리는 초, 머무는 초]
@@ -40,6 +41,7 @@ const LINES := {
 	"boss_win": ["거기서 보니 내가 어떻더냐?", "그 자리, 어울리던데.", "내려다보던 놈이 올려다보니 어때."],
 	"dead": ["약한 놈이라고 했잖아.", "꺼졌군. 다음 놈을 줄까?", "손가락 두 개면 치울 수 있어."],
 	"final": ["계약은 끝났다. 문은 열려 있어."],
+	"flick": ["도와줄까? 첫 번째는 그냥 해주지."],
 	"shop": ["피로 살래, 조각으로 살래?", "천천히 골라. 나는 시간이 많아."],
 }
 
@@ -53,7 +55,7 @@ var hud: Hud
 var sfx
 var opt := {"mouse": 1.0, "bright": 1.0, "master": 1.0, "sfx": 1.0, "music": 0.8, "shake": true, "bob": true, "subtitle": true, "fullscreen": false, "res": "1280x720"}
 const RESOLUTIONS := ["1280x720", "1600x900", "1920x1080", "2560x1440"]
-var meta := {"intro_seen": false, "enemies": {}, "items": {}, "lines": [], "runs": 0, "wins": 0, "duos": {}}
+var meta := {"intro_seen": false, "enemies": {}, "items": {}, "lines": [], "runs": 0, "wins": 0, "duos": {}, "flick_told": false}
 var speed := 1
 var acc := 0.0
 var t := 0.0
@@ -71,6 +73,11 @@ var skipping := false
 var skippable := false
 var tweens: Array = []
 var busy := false
+
+# 튕기기
+var mouse_at := Vector2(-999, -999)
+var flick_u: Fight.Unit = null             # 손가락이 내려오는 중인 적
+var flick_t := 0.0
 
 # 시점
 var look := Vector2.ZERO                   # 탁자에서 둘러보기 (도)
@@ -911,6 +918,8 @@ func _start_fight() -> void:
 	end_scene()
 	fight = Fight.new()
 	fight.setup(run.combat_stats(), run.encounter(), run.fight_seed(), run.tactic)
+	fight.purse = run.shards
+	flick_u = null
 	ai = AutoAI.new()
 	ai.setup(fight)
 	acc = 0.0
@@ -927,13 +936,51 @@ func _start_fight() -> void:
 
 
 func _step_fight(delta: float) -> void:
-	acc = minf(acc + delta * speed, 0.25)
+	if flick_u != null:                        # 손가락이 내려오는 동안 전투는 멈춰 있다
+		flick_t -= delta
+		if flick_t > 0.0:
+			return
+		fight.flick(flick_u)
+		flick_u = null
+		hud.refresh()
+	var k := speed * fight.pace()              # 강한 공격을 준비하는 동안은 느리게
+	acc = minf(acc + delta * k, 0.25)
 	while acc >= Fight.DT and fight.result == 0:
 		acc -= Fight.DT
 		fight.step(ai.think())
-	board.update(delta * speed)
+	board.update(delta * k)
 	if fight.result != 0 and not busy:
 		_end_fight()
+
+
+# 마우스 아래의 적. 발끝에서 머리까지의 선에 가까운 것을 고른다
+func flick_hover() -> Fight.Unit:
+	if mode != "fight" or fight == null or fight.result != 0 or dragging:
+		return null
+	var best: Fight.Unit = null
+	var bv := 1.0
+	for u in fight.units:
+		if not fight.flickable(u) or stage.cam.is_position_behind(Stage.at(u.pos)):
+			continue
+		var a := stage.cam.unproject_position(Stage.at(u.pos))
+		var b := stage.cam.unproject_position(Stage.at(u.pos, 1.9 * u.def.size))
+		var d := mouse_at.distance_to(Geometry2D.get_closest_point_to_segment(mouse_at, a, b)) / maxf(26.0, a.distance_to(b) * 0.45)
+		if d < bv:
+			bv = d
+			best = u
+	return best
+
+
+func _flick_click() -> void:
+	var u := flick_hover()
+	if u == null or flick_u != null:
+		return
+	if not fight.can_flick(u):
+		sfx.play("lock")
+		return
+	flick_u = u
+	flick_t = FLICK_DROP
+	board.finger_down(u)
 
 
 func _end_fight() -> void:
@@ -949,7 +996,7 @@ func _end_fight() -> void:
 	await wait(1.6)
 	if not alive(id): return
 	var full := run.max_hp()
-	run.finish_fight(won, f.hp, _killer(f))
+	run.finish_fight(won, f.hp, _killer(f), f.flick_spent)
 	if not won:
 		_dead(id)
 		return
@@ -1406,6 +1453,11 @@ func _on_event(k: String, d: Dictionary) -> void:
 			strike_a = 1.0
 		"swing":
 			strike_a = 0.0
+		"wind":
+			if mode == "fight" and not meta["flick_told"]:      # 첫 일반전에서 적이 처음 공격을 준비할 때 한 번만
+				meta["flick_told"] = true
+				say("flick", 5.0)
+				_save_meta()
 		"half":
 			if mode == "boss":
 				stage.feel("anger" if run.act == 3 else "joy", 5)
@@ -1483,6 +1535,8 @@ func skip() -> void:
 
 
 func _input(e: InputEvent) -> void:
+	if e is InputEventMouse:
+		mouse_at = e.position
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_ESCAPE:
@@ -1521,6 +1575,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_RIGHT:
 			dragging = e.pressed
+		elif e.pressed and e.button_index == MOUSE_BUTTON_LEFT and mode == "fight":
+			_flick_click()
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP:
 			zoom_to = minf(1.0, zoom_to + 0.25)
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
