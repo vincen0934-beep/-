@@ -1,6 +1,8 @@
 # 텍스트 파일은 줄바꿈을 자동으로 맞춘다 (Windows/다른 PC 사이 충돌 방지)
 # Godot 은 LF 로 저장하므로 모든 PC 에서 LF 로 맞춘다
 * text=auto eol=lf
+# 윈도우 배치 파일만 CRLF 여야 한다
+*.bat text eol=crlf
 
 # 바이너리 에셋은 합치지 않고 통째로 다룬다
 *.glb binary
