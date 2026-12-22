@@ -19,6 +19,7 @@ const BLEED_MAX := 15                      # 15가 되면 더 크게 터지고 �
 const BURST_BASE := 5.0                    # 터지는 피해 = 5 + 최대 체력의 5% (많아야 14)
 const BURST_HP := 0.05
 const BURST_HP_MAX := 14.0
+const BURST_BOSS := 0.7                    # 보스에게는 터지는 피해가 30% 덜 들어간다
 const BURST_BIG := 1.5                     # 15에서 터질 때의 배수
 const CHARGE_BLEED := 3                    # 돌격 첫 타: 출혈 3, 독 6초
 const BURN_MAX := 5                        # 화상: 1초마다 (쌓인 수 x 0.4, 올림) 피해. 4초 동안 더 쌓이지 않으면 꺼진다
@@ -769,7 +770,7 @@ func add_bleed(u: Unit, n: int, can_burst := true) -> void:
 
 
 func burst_dmg(u: Unit, k: float) -> int:
-	return roundi((BURST_BASE + minf(u.max_hp * BURST_HP, BURST_HP_MAX)) * k * (1.0 + float(x["burst"])))
+	return roundi((BURST_BASE + minf(u.max_hp * BURST_HP, BURST_HP_MAX)) * k * (1.0 + float(x["burst"])) * (BURST_BOSS if u.def.boss else 1.0))
 
 
 func _burst(u: Unit, k: float) -> void:

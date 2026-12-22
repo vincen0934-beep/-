@@ -7,7 +7,7 @@ extends RefCounted
 const LIST := {
 	"blood": {"name": "출혈", "color": Color(0.95, 0.25, 0.2), "tiers": [
 		{"n": 2, "desc": "타격마다 출혈이 1 더 쌓인다.", "mods": {"bleed_hit": 1}},
-		{"n": 4, "desc": "출혈이 2 일찍 터지고, 터지는 피해가 40% 늘어난다.", "mods": {"bleed_need": 2, "burst": 0.4}},
+		{"n": 4, "desc": "출혈이 2 일찍 터지고, 터지는 피해가 40% 늘어난다 (보스에게는 터지는 피해가 30% 줄어든다).", "mods": {"bleed_need": 2, "burst": 0.4}},
 		{"n": 6, "desc": "피바다: 출혈이 터지면 체력 2를 회복하고, 주변 적도 절반의 피해와 출혈 4를 받는다.", "mods": {"burst_heal": 2, "burst_splash": 0.5}}]},
 	"plague": {"name": "역병", "color": Color(0.55, 0.85, 0.3), "tiers": [
 		{"n": 2, "desc": "타격마다 4초 독을 건다. 독에 걸린 적은 공격이 20% 약해진다.", "mods": {"poison_hit": 4}},
