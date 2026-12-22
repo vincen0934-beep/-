@@ -14,13 +14,11 @@ const RULE := [Rect2(57, 524, 2098, 54), Rect2(98, 256.5, 522, 13.4)]
 # 글자 그림마다 밝기가 달라서, 고르면 모두 "게임 시작" 의 밝기가 되도록 [평소, 골랐을 때] 를 곱한다
 const ITEMS := {
 	"start": ["게임 시작", 307, [0.5, 1.0]],
-	"continue": ["이어하기", 365, [1.0, 2.2]],
-	"new_game": ["새게임", 421, [0.7, 1.42]],
-	"settings": ["설정", 478, [1.0, 2.0]],
-	"credits": ["제작진", 535, [1.0, 2.05]],
+	"new_game": ["새게임", 365, [0.7, 1.42]],
+	"settings": ["설정", 421, [1.0, 2.0]],
+	"credits": ["제작진", 478, [1.0, 2.05]],
 	"quit": ["게임 종료", 741, [1.0, 1.87]],
 }
-const OFF := 0.4                           # 이어서 할 판이 없을 때의 이어하기
 
 signal chosen(id: String)
 
@@ -35,7 +33,7 @@ var door := 0.0
 var age := 0.0
 
 
-func setup(has_save: bool) -> void:
+func setup() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	var black := ColorRect.new()
@@ -54,11 +52,7 @@ func setup(has_save: bool) -> void:
 		b.accessibility_name = ITEMS[id][0]
 		for s in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
 			b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
-		b.disabled = id == "continue" and not has_save
-		if b.disabled:
-			b.focus_mode = FOCUS_NONE
-		else:
-			b.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		b.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		b.mouse_entered.connect(_pick.bind(id))
 		b.focus_entered.connect(func(): last = id)
 		b.pressed.connect(func(): chosen.emit(id))
@@ -66,8 +60,6 @@ func setup(has_save: bool) -> void:
 		items[id] = b
 		words[id] = _pic(b, load(DIR + id + ".png"))
 		lit[id] = 0.0
-	if has_save:
-		last = "continue"
 	resized.connect(_place)
 	_place()
 	wake(true)
@@ -76,8 +68,7 @@ func setup(has_save: bool) -> void:
 ## 위에 창이 열려 있는 동안에는 키보드로 뒤의 글자가 눌리지 않게 한다
 func wake(on: bool) -> void:
 	for id in items:
-		if not items[id].disabled:
-			items[id].focus_mode = FOCUS_ALL if on else FOCUS_NONE
+		items[id].focus_mode = FOCUS_ALL if on else FOCUS_NONE
 	if on and is_inside_tree():
 		items[last].grab_focus()
 
@@ -127,10 +118,10 @@ func _process(delta: float) -> void:
 		lit[id] = lerpf(lit[id], 1.0 if b.has_focus() else 0.0, ease_in)
 		var v: Array = ITEMS[id][2]
 		var a: float = lerpf(v[0], v[1], lit[id]) * (0.8 if b.button_pressed else 1.0)
-		words[id].self_modulate = Color(a, a, a, OFF if b.disabled else 1.0)
+		words[id].self_modulate = Color(a, a, a)
 		words[id].position.x = SLIDE * k * lit[id]
 	# 게임으로 들어가는 글자를 고르면 문틈이 밝아진다
-	door = lerpf(door, maxf(lit["start"], maxf(lit["continue"], lit["new_game"])), 1.0 - exp(-delta * 4.0))
+	door = lerpf(door, maxf(lit["start"], lit["new_game"]), 1.0 - exp(-delta * 4.0))
 	bg.material.set_shader_parameter("door", door)
 	# 처음에 제목이 떠오르고 밑줄이 왼쪽부터 그어진다
 	title.modulate.a = smoothstep(0.3, 1.6, age)

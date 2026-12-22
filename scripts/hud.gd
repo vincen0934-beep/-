@@ -909,7 +909,7 @@ func _flick_mark(cam: Camera3D, f: Fight) -> void:
 func _title() -> void:
 	menu = TitleMenu.new()
 	center.add_child(menu)
-	menu.setup(m.has_save())
+	menu.setup()
 	menu.chosen.connect(_chosen)
 
 
@@ -917,9 +917,7 @@ func _chosen(id: String) -> void:
 	m.sfx.play("ui")
 	match id:
 		"start":
-			m.act("new")
-		"continue":
-			m.act("continue")
+			m.act("play")
 		"new_game":
 			m.act("new_intro")
 		"settings":
