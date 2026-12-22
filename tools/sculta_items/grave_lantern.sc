@@ -1,0 +1,5 @@
+_frame = box(0.4, 0.4, 0.55, z0=0) | cut(box(0.32, 0.6, 0.45, z0=0.05)) | cut(box(0.6, 0.32, 0.45, z0=0.05))
+_top = cone(0.3, 0.05, 0.2, segs=4, z0=0.55) | rot(0, 0, 45)
+_ring = torus(0.07, 0.02, segs=16, rings=6) | rot(90, 0, 0) | move(0, 0, 0.82)
+lantern = _frame | add(_top) | add(_ring) | mat("lantern_iron", color=(0.18, 0.17, 0.16), metallic=0.8, roughness=0.5)
+flame = cyl(0.06, 0.18, segs=12, z0=0.05) | add(sphere(0.06, segs=10, at=(0, 0, 0.3))) | mat("candle_glow", color=(1.0, 0.75, 0.4), emissive=(1.0, 0.6, 0.2), emissive_strength=2.0)

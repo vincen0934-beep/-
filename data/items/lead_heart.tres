@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_pj6gf"]
+
+[resource]
+script = ExtResource("1_pj6gf")
+id = "lead_heart"
+name = "납 심장"
+desc = "최대 체력이 8 늘어난다. 현재 체력은 채워지지 않는다."
+mods = {
+"max_hp": 8
+}

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_def.gd" id="1_ujdir"]
+
+[resource]
+script = ExtResource("1_ujdir")
+id = "nailer"
+name = "못 든 시종"
+model = "nailer"
+max_hp = 42
+speed = 1.9
+behavior = "어깨를 뒤로 당겼다가 긴 못을 찌른다. 이 막의 보스와 같은 동작이다."
+danger = "못 찌르기: 직선 1.2초 뒤 피해 {nail}. 정확히 막으면 비틀거린다"
+attacks = Array[Dictionary]([{
+"cd": 1.0,
+"cue": "thrust",
+"dmg": 7,
+"id": "nail",
+"len": 4.6,
+"max": 3.6,
+"min": 0.0,
+"name": "못 찌르기",
+"open": 1.5,
+"rest": 0.7,
+"shape": "line",
+"w": 1.0,
+"wid": 1.0,
+"wind": 1.2
+}])

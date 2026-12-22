@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_def.gd" id="1_5vov2"]
+
+[resource]
+script = ExtResource("1_5vov2")
+id = "hand"
+name = "기어다니는 손"
+model = "hand"
+size = 1.25
+max_hp = 30
+speed = 3.0
+radius = 0.5
+behavior = "악마의 손에서 떨어져 나온 손. 손톱으로 기어와 덮친다. 여럿이 번갈아 뛴다."
+danger = "덮치기: 짧은 직선 0.9초 뒤 뛰어들어 피해 {pounce}"
+attacks = Array[Dictionary]([{
+"cd": 1.5,
+"cue": "claw",
+"dmg": 8,
+"id": "pounce",
+"len": 3.6,
+"max": 3.2,
+"min": 0.0,
+"name": "덮치기",
+"open": 1.1,
+"rest": 0.6,
+"shape": "dash",
+"w": 1.0,
+"wid": 1.0,
+"wind": 0.9
+}])

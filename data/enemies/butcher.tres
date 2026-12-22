@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_def.gd" id="1_k5q1s"]
+
+[resource]
+script = ExtResource("1_k5q1s")
+id = "butcher"
+name = "갈고리 백정"
+model = "butcher"
+size = 1.12
+max_hp = 100
+speed = 1.6
+radius = 0.6
+special = "rage"
+behavior = "느리게 다가와 넓게 휘두른다. 체력이 절반 아래로 떨어지면 빨라진다."
+danger = "내려찍기: 바닥에 원이 그려지고 1.3초 뒤 피해 {chop}, 방어 불가"
+attacks = Array[Dictionary]([{
+"ang": 75.0,
+"cd": 0.9,
+"cue": "sweep",
+"dmg": 7,
+"id": "swing",
+"max": 2.0,
+"min": 0.0,
+"name": "큰 칼 휘두르기",
+"open": 1.0,
+"rad": 2.6,
+"rest": 0.6,
+"shape": "arc",
+"w": 2.0,
+"wind": 1.0
+}, {
+"cd": 1.0,
+"cue": "slam",
+"dmg": 11,
+"id": "chop",
+"max": 3.2,
+"min": 0.0,
+"name": "내려찍기",
+"open": 1.6,
+"rad": 1.7,
+"rest": 0.8,
+"shape": "circle",
+"unblock": true,
+"w": 1.0,
+"wind": 1.3
+}])

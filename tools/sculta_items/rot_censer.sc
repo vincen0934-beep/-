@@ -1,0 +1,6 @@
+_body = sphere(0.36, segs=20, rings=12) | scale(1, 1, 0.8) | cut(cyl(0.06, 1.0, axis=x, segs=8), at=[(0, 0, 0.08), (0, 0, -0.1)]) | cut(cyl(0.06, 1.0, axis=y, segs=8), at=[(0, 0, 0.08)])
+_lid = cone(0.2, 0.05, 0.22, segs=16, z0=0.24)
+_foot = cyl(0.16, 0.08, segs=16, z0=-0.34)
+_chain = tube([(0, 0, 0.45), (0.04, 0.0, 0.6), (-0.03, 0.0, 0.75), (0.0, 0.0, 0.9)], r=0.02)
+rot_censer = _body | add(_lid) | add(_foot) | add(_chain) | mat("verdigris", color=(0.3, 0.42, 0.3), metallic=0.7, roughness=0.6)
+smoke = sphere(0.1, segs=10, at=(0, 0, 0.02)) | mat("rot_glow", color=(0.4, 0.9, 0.2), emissive=(0.25, 0.6, 0.05))

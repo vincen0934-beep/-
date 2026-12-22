@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_sr555"]
+
+[resource]
+script = ExtResource("1_sr555")
+id = "shade_cloak"
+name = "그림자 망토"
+rarity = "희귀"
+price = 14
+desc = "구르고 나서 1.5초 동안 공격 간격이 40% 짧아진다. 구르기는 사냥만 쓸 수 있다. [교수대 밧줄과 함께: 목매단 그림자]"
+effect = "shade"
+p = {
+"mul": 0.4,
+"time": 1.5
+}

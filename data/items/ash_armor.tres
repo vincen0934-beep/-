@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_amma1"]
+
+[resource]
+script = ExtResource("1_amma1")
+id = "ash_armor"
+name = "재의 갑옷"
+desc = "방어력이 2 늘고 이동 속도가 10% 줄어든다. [식은 촛농과 함께: 잿빛 밀랍]"
+mods = {
+"armor": 2,
+"speed": -0.1
+}

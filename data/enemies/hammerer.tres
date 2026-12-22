@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_def.gd" id="1_m2jj5"]
+
+[resource]
+script = ExtResource("1_m2jj5")
+id = "hammerer"
+name = "망치 든 시종"
+model = "hammerer"
+size = 1.05
+max_hp = 50
+speed = 1.6
+radius = 0.45
+behavior = "종소리에 맞춰 망치를 내려찍는다. 이 막의 보스와 같은 동작이다."
+danger = "내려찍기: 종이 두 번 울린 직후 피해 {hammer}, 방어 불가. 빗나가면 망치가 박힌다"
+attacks = Array[Dictionary]([{
+"bells": [0.4, 1.4],
+"cd": 1.1,
+"cue": "slam",
+"dmg": 9,
+"id": "hammer",
+"max": 3.0,
+"min": 0.0,
+"name": "망치 내려찍기",
+"open": 2.0,
+"rad": 1.7,
+"rest": 0.8,
+"shape": "circle",
+"unblock": true,
+"w": 1.0,
+"wind": 1.6
+}])

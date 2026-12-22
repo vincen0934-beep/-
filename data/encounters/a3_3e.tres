@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EncounterDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_def.gd" id="1_ksl4c"]
+
+[resource]
+script = ExtResource("1_ksl4c")
+id = "a3_3e"
+title = "먼저 온 병사"
+elite = true
+elite_note = "되갚음: 네 번 맞을 때마다 곧바로 넓게 되받아친다."
+units = Array[Dictionary]([{
+"e": "armor",
+"x": 0.0,
+"y": -4.5
+}])
+hp_mul = 2.173
+dmg_mul = 1.9610000000000003

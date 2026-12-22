@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_def.gd" id="1_rb0id"]
+
+[resource]
+script = ExtResource("1_rb0id")
+id = "lancer"
+name = "녹슨 창병"
+model = "lancer"
+max_hp = 18
+speed = 1.7
+behavior = "멀찍이 서서 창을 뒤로 뺐다가 똑바로 찌른다."
+danger = "찌르기: 바닥에 직선이 그어지고 1.2초 뒤 피해 {thrust}"
+attacks = Array[Dictionary]([{
+"cd": 0.9,
+"cue": "thrust",
+"dmg": 6,
+"id": "thrust",
+"len": 4.2,
+"max": 3.4,
+"min": 0.0,
+"name": "찌르기",
+"open": 1.0,
+"rest": 0.7,
+"shape": "line",
+"w": 1.0,
+"wid": 0.9,
+"wind": 1.2
+}])

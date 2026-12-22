@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_efci6"]
+
+[resource]
+script = ExtResource("1_efci6")
+id = "glass_heart"
+name = "유리 심장"
+rarity = "저주"
+price = 6
+desc = "치명타율이 30%p 늘고 최대 체력이 10 줄어든다. [까마귀 깃털과 함께: 깨진 거울]"
+mods = {
+"crit": 0.3,
+"max_hp": -10
+}

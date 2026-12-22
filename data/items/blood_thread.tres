@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_kderi"]
+
+[resource]
+script = ExtResource("1_kderi")
+id = "blood_thread"
+name = "피 묻은 실"
+rarity = "희귀"
+price = 14
+desc = "출혈 중인 적을 직접 타격하면 체력 2를 회복한다. 재사용 2초. [피의 성배와 함께: 피의 의식]"
+effect = "leech"
+p = {
+"cd": 2.0,
+"heal": 2
+}

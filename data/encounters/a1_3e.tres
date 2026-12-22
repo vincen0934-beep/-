@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EncounterDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_def.gd" id="1_p7lsk"]
+
+[resource]
+script = ExtResource("1_p7lsk")
+id = "a1_3e"
+title = "도살대"
+elite = true
+elite_note = "피 냄새: 체력이 절반 아래로 떨어지면 공격 준비와 간격이 30% 빨라진다."
+units = Array[Dictionary]([{
+"e": "butcher",
+"x": 0.0,
+"y": -4.0
+}])

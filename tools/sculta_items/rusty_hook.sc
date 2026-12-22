@@ -1,0 +1,5 @@
+_bend = arc_tube(center=(0, 0, 0.0), rx=0.28, rz=0.28, start=-200, end=20, r=0.055) | rot(90, 0, 0) | move(0, -0.25, 0)
+_shank = tube([(0.0, 0.03, 0), (0.0, 0.55, 0)], r=0.055) | move(0.28, -0.25, 0)
+_ring = torus(0.12, 0.035, segs=16, rings=8) | move(0.28, 0.42, 0)
+_barb = cone(0.06, 0.0, 0.18, segs=8) | rot(-90, 0, 0) | move(-0.27, -0.2, 0)
+rusty_hook = _bend | add(_shank) | add(_ring) | add(_barb) | mat("rust", color=(0.45, 0.24, 0.12), metallic=0.5, roughness=0.8)

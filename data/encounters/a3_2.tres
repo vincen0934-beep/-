@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="EncounterDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_def.gd" id="1_eqxrp"]
+
+[resource]
+script = ExtResource("1_eqxrp")
+id = "a3_2"
+title = "손버릇"
+units = Array[Dictionary]([{
+"e": "hand",
+"x": -3.0,
+"y": -4.0
+}, {
+"e": "hand",
+"x": 3.0,
+"y": -4.0
+}, {
+"e": "hand",
+"x": 0.0,
+"y": -5.5
+}])
+hp_mul = 2.1115
+dmg_mul = 1.9055000000000002

@@ -1,0 +1,530 @@
+extends SceneTree
+## 규칙 시험 (화면 없음). godot --headless --path . -s res://tools/rules_test.gd
+## 예전 cursed_dice/tools/ui_test.gd, balance_sim.gd 는 허세 게임 규칙만 보므로 여기서 새 규칙을 따로 본다.
+
+var bad := 0
+var n := 0
+
+
+func ok(c: bool, what: String, more = "") -> void:
+	n += 1
+	if not c:
+		bad += 1
+	print(("통과  " if c else "실패  ") + what + ("" if c and str(more) == "" else "   [%s]" % str(more)))
+
+
+func fresh(s := 5) -> RunState:
+	var r := RunState.new()
+	r.start(s)
+	return r
+
+
+func enc(units: Array, boss := false) -> EncounterDef:
+	var e := EncounterDef.new()
+	for u in units:
+		e.units.append(u)
+	e.boss = boss
+	return e
+
+
+func fight(r: RunState, units: Array, boss := false, tac := "") -> Fight:
+	var f := Fight.new()
+	f.setup(r.combat_stats(), enc(units, boss), 9, tac)
+	for u in f.units:
+		u.state = "idle"
+		u.cd = 999.0
+	return f
+
+
+func sig(f: Fight) -> String:
+	return "%d %d %d %s %s %s" % [f.result, f.steps, f.hp, f.pos, f.stats, f.rng.state]
+
+
+# 게임과 같은 방식으로 시간을 쌓아 가며 돌린다
+func play(r: RunState, tac: String, speed: int, frame: float) -> Fight:
+	var f := Fight.new()
+	f.setup(r.combat_stats(), r.encounter(), r.fight_seed(), tac)
+	var ai := AutoAI.new()
+	ai.setup(f)
+	var acc := 0.0
+	while f.result == 0 and f.time < 300.0:
+		acc = minf(acc + frame * speed, 0.25)
+		while acc >= Fight.DT and f.result == 0:
+			acc -= Fight.DT
+			f.step(ai.think())
+		f.take_events()
+	return f
+
+
+func _initialize() -> void:
+	DB.boot()
+	_same()
+	_bag()
+	_money()
+	_health()
+	_boss()
+	_combat()
+	_sets()
+	_tactics()
+	_loops()
+	_save()
+	_data()
+	print("\n규칙 시험 %d개 중 실패 %d개" % [n, bad])
+	quit(1 if bad else 0)
+
+
+func _same() -> void:
+	var diff := []
+	for tac in ["guard", "charge", "hunt"]:
+		for at in [[1, 1], [1, 2], [1, 4], [2, 3], [3, 4]]:
+			var r := fresh(31)
+			r.act = at[0]
+			r.stage = at[1]
+			var a := sig(play(r, tac, 1, 1.0 / 60.0))
+			for v in [[2, 1.0 / 60.0], [1, 1.0 / 144.0], [2, 1.0 / 30.0]]:
+				if sig(play(r, tac, v[0], v[1])) != a:
+					diff.append([tac, at, v])
+	ok(diff.is_empty(), "같은 씨앗과 전술이면 1배속, 2배속, 다른 프레임에서도 결과가 같다 (15개 전투 x 4)", diff)
+	var r1 := fresh(31)
+	var r2 := fresh(32)
+	ok(sig(play(r1, "guard", 1, 1.0 / 60)) != sig(play(r2, "guard", 1, 1.0 / 60)), "씨앗이 다르면 전투도 다르다")
+	ok(sig(play(r1, "guard", 1, 1.0 / 60)) != sig(play(r1, "hunt", 1, 1.0 / 60)), "전술이 다르면 전투도 다르다")
+
+
+func fill(r: RunState) -> void:
+	r.equip = ["saw_dagger", "blood_thread", "sauce_shield", "cracked_bell", "old_boots", "hunter_eye", "ash_armor", "coffin_nail"]
+	r.store = ["hungry_crown", "gallows_rope", "liar_tongue", "whetstone"]
+
+
+func _bag() -> void:
+	var how := {"sell": 0, "swap": 0, "cancel": 0, "skip": 0}
+	for k in how:
+		var r := fresh()
+		fill(r)
+		r.phase = "fight"
+		r.finish_fight(true, 30)
+		var s := r.shards
+		if k == "skip":
+			how[k] = int(r.skip_loot() and r.phase == "prep" and r.stage == 2 and r.shards == s + 4)
+			continue
+		r.take_loot(0)
+		var id := r.pending
+		var held := id != "" and r.phase == "loot"
+		match k:
+			"sell":
+				r.pending_sell()
+				how[k] = int(held and r.phase == "prep" and r.shards == s + r.sell_price(id) and not r.owns(id))
+			"swap":
+				r.pending_swap(["store", 3])
+				how[k] = int(held and r.phase == "prep" and r.store[3] == id and r.shards == s + r.sell_price("whetstone"))
+			"cancel":
+				r.pending_cancel()
+				how[k] = int(held and r.phase == "loot" and r.shards == s and r.skip_loot() and r.phase == "prep")
+	ok(how.values().min() == 1, "8+4칸이 가득 차도 팔기, 교체, 취소, 포기로 보상 화면을 나갈 수 있다", how)
+	var r := fresh()
+	r.phase = "fight"
+	ok(r.finish_fight(true, 30) and not r.finish_fight(true, 30), "한 전투의 보상은 한 번만")
+	ok(r.take_loot(0) and not r.take_loot(1) and not r.skip_loot(), "보상을 두 번 누르면 두 번째는 무시된다")
+	var q := fresh()
+	ok(q.gain("old_boots") and not q.gain("old_boots") and q.equip.count("old_boots") == 1, "같은 장비를 겹쳐 가질 수 없다")
+	q.phase = "fight"
+	ok(not q.swap(["equip", 0], ["equip", 1]) and not q.sell(["equip", 0]), "전투 중에는 장비를 바꾸거나 팔 수 없다")
+	var dup := 0
+	for s in 300:
+		var z := fresh(s)
+		fill(z)
+		z.store = ["", "", "", ""]
+		z.phase = "fight"
+		z.finish_fight(true, 30)
+		for id in z.loot:
+			if z.owns(id) or z.loot.count(id) > 1:
+				dup += 1
+	ok(dup == 0, "보상 후보에 가진 장비나 같은 장비가 겹쳐 나오지 않는다 (300판)", dup)
+
+
+func shop(s := 4) -> RunState:
+	var r := fresh(s)
+	r.stage = 4
+	r.phase = "fight"
+	r.finish_fight(true, 20)
+	r.skip_loot()
+	return r
+
+
+func _money() -> void:
+	var r := shop()
+	r.shards = 2
+	var before := JSON.stringify(r.to_dict())
+	ok(r.phase == "shop" and not r.buy(0) and not r.buy_heal() and not r.reroll() and JSON.stringify(r.to_dict()) == before, "조각이 모자라면 구매, 회복, 갱신이 모두 막히고 상태가 그대로다")
+	r.shards = 100
+	ok(r.buy(0) and r.shards == 100 - DB.item(r.equip[0]).price, "구매하면 값만큼 줄어든다")
+	var s := r.shards
+	ok(not r.buy(0) and r.shards == s, "이미 산 물건은 다시 살 수 없다")
+	ok(r.buy_heal() and not r.buy_heal(), "상점 회복은 한 번뿐")
+	ok(r.reroll() and r.reroll() and not r.reroll(), "진열 갱신은 두 번까지")
+	r.hp = r.max_hp()
+	r.healed = false
+	ok(not r.buy_heal(), "체력이 가득하면 회복을 살 수 없다")
+	var f := shop()
+	fill(f)
+	f.shop[0] = {"id": "lead_heart", "sold": false}
+	f.shards = 50
+	f.buy(0)
+	ok(f.pending == "lead_heart" and not f.leave_shop() and f.pending_cancel() and f.shards == 50 and not f.shop[0]["sold"] and f.leave_shop(), "가득 찬 채로 산 물건을 취소하면 값이 돌아오고 상점을 나갈 수 있다")
+	ok(f.phase == "boss_prep", "일반전 4 뒤 상점을 나가면 보스 준비")
+
+
+func _health() -> void:
+	var r := fresh()
+	r.gain("lead_heart")
+	ok(r.max_hp() == 48 and r.hp == 40, "납 심장은 최대 체력만 늘린다", [r.max_hp(), r.hp])
+	r.hp = 48
+	for i in 5:
+		r.toggle(["equip", 0])
+		r.toggle(["store", 0])
+	ok(r.hp == 40, "장비를 뺐다 끼워도 체력이 회복되지 않는다", r.hp)
+	var q := fresh()
+	q.gain("glass_heart")
+	ok(q.max_hp() == 30 and q.hp == 30, "유리 심장은 최대 체력을 줄이고 현재 체력도 맞춘다", [q.max_hp(), q.hp])
+	q.sell(["equip", 0])
+	ok(q.max_hp() == 40 and q.hp == 30, "유리 심장을 팔아도 체력이 채워지지 않는다", [q.max_hp(), q.hp])
+	var l := fresh()
+	l.phase = "boon"
+	l.stage = 2
+	l.boon_offer = ["love", "greed", "mercy"]
+	l.take_boon(0)
+	ok(l.max_hp() == 50, "사랑의 가호를 받으면 기본 최대 체력이 50", l.max_hp())
+	ok(l.hp == 50 and not l.boon_offer.has("love"), "사랑의 가호는 늘어난 10만큼 체력도 준다", l.hp)
+
+
+func _boss() -> void:
+	var r := fresh()
+	fill(r)
+	r.boons = ["love", "patience"]
+	r.stage = 5
+	r.phase = "boss_prep"
+	r.hp = 45
+	r.shards = 17
+	var eq := r.equip.duplicate()
+	r.begin_fight()
+	ok(r.hp == mini(45, r.max_hp()) and r.equip == eq and r.boons == ["love", "patience"] and r.shards == 17, "보스전에 들어가도 체력, 장비, 가호, 조각이 그대로다")
+	var a := Fight.new()
+	a.setup(r.combat_stats(), r.encounter(), 1)
+	a.cnt["block"] = 2
+	a.cnt["hit"] = 2
+	a.cnt["patience"] = true
+	var b := Fight.new()
+	b.setup(r.combat_stats(), r.encounter(), 1)
+	ok(b.cnt["block"] == 0 and b.cnt["hit"] == 0 and not b.cnt["patience"] and b.has.has("bell") and b.max_hp == r.max_hp(), "전투별 횟수만 새로 시작한다")
+	r.tactic = "charge"
+	var c := Fight.new()
+	c.setup(r.combat_stats(), r.encounter(), 1, r.tactic)
+	ok(c.tactic == "charge" and not c.can_roll(), "처음 고른 전술은 보스전에도 그대로 간다")
+	var w := fresh()
+	w.stage = 5
+	w.phase = "boss_prep"
+	w.hp = 6
+	w.begin_fight()
+	ok(w.hp == 24, "보스 앞에서는 적어도 최대 체력의 60%", w.hp)
+	w.finish_fight(true, 3)
+	var s := w.shards
+	ok(w.hp == 40 and s == 15 and w.phase == "boon", "보스를 이기면 완전 회복과 조각 15, 가호")
+	w.take_boon(0)
+	ok(w.act == 2 and w.stage == 1 and w.phase == "prep", "다음 막으로 넘어간다")
+
+
+func _combat() -> void:
+	var r := fresh()
+	r.equip[1] = "cracked_bell"
+	for boss in [false, true]:
+		var name := "보스전" if boss else "일반전"
+		var f := fight(r, [{"e": "nailer" if boss else "butcher", "x": 0.0, "y": 3.0}], boss)
+		f.pos = Vector2(0, 4.6)
+		f.armor = 50
+		var got := []
+		for i in 6:
+			f.step({"block": true, "face": Vector2(0, -1)})
+			f.take_events()
+			f.hurt(5, f.units[0], "시험", f.units[0].pos, false, true)
+			got.append(f.take_events().filter(func(e): return e["k"] == "bell").size())
+		ok(got == [0, 0, 1, 0, 0, 1], name + ": 금 간 종은 세 번째 막기에 한 번만 울린다", got)
+	# 막기, 정확한 막기, 회피, 막을 수 없는 공격
+	var p := fresh()
+	var f := fight(p, [{"e": "butcher", "x": 0.0, "y": 3.0}])
+	f.pos = Vector2(0, 4.6)
+	f.step({"block": true, "face": Vector2(0, -1)})
+	ok(f.hurt(20, f.units[0], "시험", f.units[0].pos, false, true) == "parry" and f.hp == 40, "들어 올린 직후 막으면 피해가 없다")
+	for i in 30:
+		f.step({"block": true, "face": Vector2(0, -1)})
+	ok(f.hurt(20, f.units[0], "시험", f.units[0].pos, false, true) == "block" and f.hp == 35, "늦게 막으면 70% 줄고 방어력이 빠진다 (20 → 5)", f.hp)
+	ok(f.hurt(20, f.units[0], "시험", f.units[0].pos, true, true) == "hit" and f.hp == 16, "방어 불가 공격은 방패를 뚫는다", f.hp)
+	ok(f.hurt(2, f.units[0], "시험", f.pos + Vector2(0, 2), false, true) == "hit", "등 뒤에서 온 공격은 막히지 않는다")
+	f.step({"dodge": Vector2(1, 0)})
+	ok(f.hurt(20, f.units[0], "시험", f.units[0].pos, true, true) == "dodge", "구르는 동안에는 맞지 않는다")
+	# 함께 쓰러지면 패배
+	var d := fight(p, [{"e": "starved", "x": 0.0, "y": 3.0}])
+	d.hp = 0
+	d._damage(d.units[0], 999, "direct")
+	d.step({})
+	ok(d.result == -1, "동시에 쓰러지면 패배")
+
+
+func _tactics() -> void:
+	var p := fresh()
+	# 돌격: 적마다 첫 타에만 출혈과 독
+	var f := fight(p, [{"e": "starved", "x": 0.0, "y": 3.2}], false, "charge")
+	f.pos = Vector2(0, 4.2)
+	f.crit = 0.0
+	f._strike()
+	var u: Fight.Unit = f.units[0]
+	var first := [u.bleed, u.poison]
+	f._strike()
+	ok(first == [Fight.CHARGE_BLEED, Fight.POISON_TIME] and u.bleed == Fight.CHARGE_BLEED, "돌격: 첫 타에만 출혈과 독이 걸린다", first)
+	# 독에 걸린 적의 공격은 약해진다
+	f.armor = 0
+	var h := f.hp
+	f.hurt(10, u, "시험", u.pos, true, true)
+	ok(h - f.hp == 8, "독에 걸린 적의 공격은 80%%로 줄어든다 (10 → 8)", h - f.hp)
+	# 출혈은 겹칠수록 길어지고 12초에서 멈춘다
+	f.add_bleed(u, 4.0)
+	var b1 := u.bleed
+	for i in 5:
+		f.add_bleed(u, 4.0)
+	ok(is_equal_approx(b1, Fight.CHARGE_BLEED + 4.0) and u.bleed == Fight.BLEED_MAX, "출혈은 겹치면 지속시간이 더해지고 최대 12초", [b1, u.bleed])
+	# 수비: 튕겨낸 뒤 첫 공격이 0.5초 기절
+	var g := fight(p, [{"e": "starved", "x": 0.0, "y": 3.2}], false, "guard")
+	g.pos = Vector2(0, 4.2)
+	g.step({"block": true, "face": Vector2(0, -1)})
+	var gu: Fight.Unit = g.units[0]
+	var r := g.hurt(5, gu, "시험", gu.pos, false, true)
+	g.step({"face": Vector2(0, -1)})
+	g._strike()
+	ok(r == "parry" and gu.stun > 0.0 and gu.state == "open", "수비: 튕겨낸 뒤 첫 공격이 적을 기절시킨다", [r, gu.stun, gu.state])
+	g._strike()
+	ok(g.stats["stun"] == 1, "기절은 튕겨낼 때마다 한 번만", g.stats["stun"])
+	# 구르기는 사냥만
+	var rolled := []
+	for t in ["charge", "guard", "hunt"]:
+		var s := fight(p, [{"e": "starved", "x": 0.0, "y": 3.2}], false, t)
+		s.step({"dodge": Vector2(1, 0)})
+		rolled.append(s.dodge_t > 0.0)
+	ok(rolled == [false, false, true], "구르기는 사냥만 할 수 있다", rolled)
+	# 보스의 새 공격: 끝까지 이어지고 빈틈이나 추스름으로 끝난다
+	var bad_atk := []
+	for bid in ["executioner", "widow", "contract", "contract_r", "devil_face"]:
+		for at in DB.enemy(bid).attacks:
+			if at["shape"] != "seq":
+				continue
+			var bf := fight(p, [{"e": bid, "x": 0.0, "y": -3.0}], true, "guard")
+			bf.armor = 0
+			bf.pos = Vector2(0, -0.8)
+			var bu: Fight.Unit = bf.units[0]
+			bu.cd = 0.0
+			bu.forced = at["id"]
+			var h0 := bf.hp
+			var seen := 0
+			for i in 600:
+				bf.step({})
+				seen = maxi(seen, bf.teles.size())
+				if bu.state in ["recover", "open", "idle"] and bf.time > 0.5:
+					break
+			if not bu.state in ["recover", "open", "idle"] or seen == 0 or bf.hp >= h0:
+				bad_atk.append([bid, at["id"], bu.state, seen, h0 - bf.hp])
+	ok(bad_atk.is_empty(), "보스의 이어지는 공격은 가만히 있으면 맞고, 끝나면 빈틈이나 추스름이 온다", bad_atk)
+	# 보스 페이지
+	var ex := fight(p, [{"e": "executioner", "x": 0.0, "y": -3.0}], true, "guard")
+	var eu: Fight.Unit = ex.units[0]
+	ex._damage(eu, eu.max_hp / 2 + 1, "direct")
+	ok(eu.phase == 2 and eu.forced == "nails", "1막 보스: 체력 절반에서 2페이지, 못 폭발로 연다", [eu.phase, eu.forced])
+	var cf := fight(p, [{"e": "contract", "x": 0.0, "y": -3.0}], true, "guard")
+	var cu: Fight.Unit = cf.units[0]
+	var n0 := cf.units.size()
+	cf._damage(cu, int(cu.max_hp * 0.35), "direct")
+	var right: Array = cf.units.filter(func(x): return x.def.id == "contract_r")
+	var h1 := cu.hp
+	if not right.is_empty():
+		cf._damage(right[0], 10, "direct")
+	ok(cu.phase == 2 and right.size() == 1 and right[0].link == cu and cu.hp == h1 - 10, "3막 보스: 2/3 에서 오른손이 들어오고, 오른손을 때려도 본체 체력이 준다", [cu.phase, right.size(), cu.hp, h1])
+	cf._damage(cu, int(cu.max_hp * 0.34), "direct")
+	var face: Array = cf.units.filter(func(x): return x.def.id == "devil_face")
+	ok(cu.phase == 3 and face.size() == 1 and face[0].forced == "inferno", "3막 보스: 1/3 에서 얼굴이 내려와 불바다로 연다", [cu.phase, face.size()])
+	cf._damage(cu, 9999, "direct")
+	cf.step({})
+	ok(cf.result == 1 and cf.units.all(func(x): return not x.alive()), "본체가 쓰러지면 손과 얼굴도 함께 쓰러지고 이긴다", cf.result)
+	# 불바다: 서 있으면 1초마다 탄다
+	var fz := fight(p, [{"e": "devil_face", "x": 0.0, "y": -5.4}], true, "guard")
+	fz.armor = 0
+	var fu: Fight.Unit = fz.units[0]
+	var zt := fz._tele(fu, {"shape": "seq", "dmg": 1, "zone": 3.0}, "circle", fz.pos, 1.0)
+	zt.rad = 2.0
+	fz.teles.erase(zt)
+	fz._resolve(zt)
+	var hz := fz.hp
+	for i in int(2.2 / Fight.DT):
+		fz.step({})
+	ok(fz.fires.size() == 1 and hz - fz.hp >= 2, "불바다 위에 서 있으면 1초마다 피해를 받는다", [fz.fires.size(), hz - fz.hp])
+
+
+func _loops() -> void:
+	var r := fresh()
+	r.equip = ["saw_dagger", "blood_thread", "sauce_shield", "cracked_bell", "gallows_rope", "", "", ""]
+	r.boons = ["silence", "revenge"]
+	var f := fight(r, [{"e": "nailer", "x": 0.0, "y": 3.2}, {"e": "nailer", "x": 1.5, "y": 3.2}], true)
+	f.pos = Vector2(0, 4.6)
+	f.hp = 20
+	var hits: int = 0
+	for i in 60 * 6:
+		f.step({"attack": true, "face": Vector2(0, -1)})
+		hits += f.take_events().filter(func(e): return e["k"] == "hit").size()
+	ok(f.cnt["hit"] == hits and hits <= 7, "출혈 피해는 적중 횟수를 늘리지 않는다", [f.cnt["hit"], hits])
+	ok(f.stats["bleed"] > 0 and f.stats["heal"] <= 2 * 3 + 2, "출혈 회복은 재사용 시간마다 한 번뿐이다", f.stats)
+	var e0 := f.events.size()
+	f.step({"block": true, "face": Vector2(0, -1)})
+	f.take_events()
+	var foe: Fight.Unit = f.foes()[0]
+	f.hurt(9, foe, "시험", f.pos + Vector2(0, -1), false, true)
+	var evs := f.take_events()
+	ok(evs.filter(func(e): return e["k"] == "reflect").size() == 1 and evs.size() < 10, "반사는 한 번만 일어나고 다시 반사를 부르지 않는다", evs.map(func(e): return e["k"]))
+	# 모든 장비와 가호를 다 켜고 모든 전투를 돌려도 사건이 쏟아지거나 끝나지 않는 전투가 없다
+	var worst := 0
+	var stuck := []
+	for id in DB.encounters:
+		var z := fresh(3)
+		z.equip = DB.items.keys()
+		z.boons = DB.boons.keys()
+		var g := Fight.new()
+		var st := z.combat_stats()
+		st["hp"] = st["max_hp"]
+		g.setup(st, DB.encounters[id], 4, "guard")
+		var ai := AutoAI.new()
+		ai.setup(g)
+		while g.result == 0 and g.time < 240.0:
+			g.step(ai.think())
+			worst = maxi(worst, g.take_events().size())
+		if g.result == 0:
+			stuck.append(id)
+	ok(worst < 40 and stuck.is_empty(), "장비 18개와 가호 7개를 모두 켠 채 모든 전투가 끝난다", [worst, stuck])
+
+
+func _save() -> void:
+	var wrong := []
+	for s in 40:
+		var r := fresh(s)
+		var rnd := RandomNumberGenerator.new()
+		rnd.seed = s
+		var g := 0
+		while not r.phase in ["dead", "ending"] and g < 200:
+			g += 1
+			var c := RunState.new()
+			c.from_dict(JSON.parse_string(JSON.stringify(r.to_dict())))
+			for q in [r, c]:                    # 저장본과 원본이 같은 선택에 같은 결과를 낸다
+				match q.phase:
+					"prep", "boss_prep":
+						q.begin_fight()
+						q.finish_fight(true, q.hp - 2 if q.hp > 5 else 5)
+					"loot":
+						q.take_loot(0)
+						q.pending_sell()
+					"boon":
+						q.take_boon(0)
+					"shop":
+						q.buy(1)
+						q.pending_cancel()
+						q.reroll()
+						q.leave_shop()
+					"pact":
+						q.answer_pact(s % 2 == 0)
+					"pact_item":
+						q.take_pact(0)
+						q.pending_sell()
+			if JSON.stringify(r.to_dict()) != JSON.stringify(c.to_dict()):
+				wrong.append([s, r.enc_id(), r.phase])
+				break
+			r = c
+	ok(wrong.is_empty(), "전투 사이마다 저장하고 불러와도 이후 보상과 진열이 같다 (40판, 3막 끝까지)", wrong.slice(0, 3))
+
+
+func _data() -> void:
+	var miss := []
+	for id in DB.items:
+		if not ResourceLoader.exists("res://images/items/%s.png" % id):
+			miss.append(id)
+	for id in DB.enemies:
+		if id != "knot" and not ResourceLoader.exists("res://images/enemies/%s.png" % id):
+			miss.append(id)
+	for id in DB.encounters:
+		var e: EncounterDef = DB.encounters[id]
+		for u in e.units:
+			var t := e.danger_text(DB.enemy(u["e"]))
+			if t == "" or t.contains("{"):
+				miss.append([id, t])
+	for id in DB.enemies:
+		for a in DB.enemy(id).attacks:
+			if float(a["wind"]) < 0.5:
+				miss.append(["예고가 너무 짧음", id, a["id"], a["wind"]])
+	ok(miss.is_empty(), "모든 장비와 적에 그림, 위험 설명, 0.5초 이상의 예고가 있다", miss)
+	ok(Hud.josa("잿불", "과", "와") == "잿불과" and Hud.josa("도토리", "과", "와") == "도토리와" and Hud.josa("Kai", "이", "가") == "Kai가", "이름에 맞는 조사")
+
+
+# 새 장비와 조합
+func _sets() -> void:
+	var r := fresh()
+	r.equip[0] = "sauce_shield"
+	r.equip[1] = "cracked_bell"
+	ok(r.sets_on() == ["bell_ringer"], "종지기 방패와 성종을 함께 끼면 조합이 켜진다", r.sets_on())
+	var f := fight(r, [{"e": "butcher", "x": 0.0, "y": 3.0}])
+	f.pos = Vector2(0, 4.6)
+	f.armor = 50
+	var got := []
+	for i in 4:
+		f.step({"block": true, "face": Vector2(0, -1)})
+		f.take_events()
+		f.hurt(5, f.units[0], "시험", f.units[0].pos, false, true)
+		got.append(f.take_events().filter(func(e): return e["k"] == "bell").size())
+	ok(got == [0, 1, 0, 1], "조합 종지기: 성종이 두 번째 막기마다 울린다", got)
+	ok(int(DB.item("cracked_bell").p["every"]) == 3, "성종 원본은 그대로 3회", DB.item("cracked_bell").p)
+	r.store[0] = r.equip[0]
+	r.equip[0] = ""
+	ok(r.sets_on().is_empty(), "보관함에 넣은 장비는 조합에 들지 않는다")
+	for st in RunState.SETS:                   # 모든 조합의 장비가 실제로 있다
+		for id in st["items"]:
+			ok(DB.items.has(id), "조합 %s의 장비 %s가 있다" % [st["name"], id])
+	# 썩은 향로: 독에 걸린 적은 25% 더 받는다
+	var q := fresh()
+	q.equip[0] = "rot_censer"
+	var g := fight(q, [{"e": "butcher", "x": 0.0, "y": 3.0}])
+	var u: Fight.Unit = g.units[0]
+	var hp0 := u.hp
+	g._damage(u, 8, "test")
+	var plain := hp0 - u.hp
+	g.add_poison(u, 6.0)
+	hp0 = u.hp
+	g._damage(u, 8, "test")
+	ok(plain == 8 and hp0 - u.hp == 10, "썩은 향로: 독 걸린 적은 피해 8 → 10", [plain, hp0 - u.hp])
+	# 묘지기 등불 + 묵은 피: 처치마다 3 회복
+	var l := fresh()
+	l.hp = 20
+	l.equip[0] = "grave_lantern"
+	l.equip[1] = "old_blood"
+	var h := fight(l, [{"e": "starved", "x": 0.0, "y": 3.0}, {"e": "starved", "x": 2.0, "y": 3.0}])
+	var before := h.hp
+	h._damage(h.units[0], 999, "test")
+	ok(h.hp - before == 3, "조합 밤샘: 적을 쓰러뜨리면 3 회복", h.hp - before)
+	# 그림자 망토: 구른 뒤 공격 간격이 짧아진다
+	var c := fresh()
+	c.equip[0] = "shade_cloak"
+	var k := fight(c, [{"e": "butcher", "x": 0.0, "y": 3.0}], false, "hunt")
+	var i0 := k.interval_now()
+	k.step({"dodge": Vector2(1, 0)})
+	ok(k.interval_now() < i0 * 0.7, "그림자 망토: 구른 직후 공격 간격 40% 감소", [i0, k.interval_now()])
+	# 사냥 구르기 대기는 2초 (일반전·보스전, 직접 조작·오토 모두 같은 값)
+	for boss in [false, true]:
+		var z := fight(fresh(), [{"e": "butcher", "x": 0.0, "y": 3.0}], boss, "hunt")
+		ok(is_equal_approx(z.dodge_max_now(), 2.025), "사냥 구르기 재사용 약 2초 (%s)" % ("보스전" if boss else "일반전"), z.dodge_max_now())
+	# 거래: 보스전 전에 치명타 +15%p, 조각 +10
+	var p := fresh()
+	p.phase = "pact"
+	var s0 := p.shards
+	var c0: float = p.combat_stats()["crit"]
+	p.answer_pact(true)
+	ok(p.shards == s0 + RunState.PACT_SHARDS and is_equal_approx(p.combat_stats()["crit"], c0 + 0.15), "거래를 받으면 조각 10개와 치명타 +15%p", [p.shards, p.combat_stats()["crit"]])
