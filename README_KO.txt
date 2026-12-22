@@ -47,6 +47,8 @@
   악마의 대사                 scripts/main.gd 의 LINES
   처음 화면                   그림은 images/menu/ (같은 이름으로 바꿔 넣는다), 자리와 밝기는 scripts/title_menu.gd 위쪽
   제작진                      scripts/hud.gd 의 CREDITS
+  화질 단계, 자동 화질        scripts/main.gd 의 LEVELS, _pace (설정의 "화질")
+  싸움판의 나뭇결             tools/bake_board.gd 를 고쳐 다시 굽는다 (images/board.png)
   조명, 방, 카메라            scripts/stage.gd, scripts/main.gd 위쪽
 
 모델
@@ -55,6 +57,8 @@
   models/player.glb   Human_Tripo.blend 에서 (tools/export_player.py). 걸음은 Walker_White.blend 의 것을 models/player_walk.json 으로 옮겨 쓴다. 자세는 scripts/player.gd
   models/hands.glb (기어다니는 손), items.glb 의 유리 심장    horror_props.blend 에서
   models/items/       새 장비. 뒤에 넣은 33개는 tools/make_item_models.gd 로 만들고 make_item_icons.gd 로 그림을 찍었다
+  models/light/       괴물의 털과 내 몸을 가볍게 줄인 것. 없어도 게임은 되지만 느리다. vespers.glb, player.glb 를 바꾸면 다시 만든다
+      C:\Godot\godot.exe --headless --path . -s res://tools/make_light_models.gd
   models/figures/     병사와 적. tools/make_figures.py 로 만들었다
 
 시험 (창은 화면 밖에 뜨고 소리는 나지 않는다. 저장 파일은 건드리지 않는다)

@@ -150,6 +150,8 @@ func setup(game) -> void:
 	skel = scn.find_children("*", "Skeleton3D", true, false)[0]
 	face = scn.find_child("VesperFace", true, false)
 	var body: MeshInstance3D = scn.find_child("VesperBody", true, false)
+	body.mesh = Stage.light_mesh("VesperBody", body.mesh)
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # 등불 밖이라 보이는 그림자가 없다
 	var fur := StandardMaterial3D.new()
 	fur.vertex_color_use_as_albedo = true
 	fur.roughness = 0.6
@@ -165,6 +167,7 @@ func setup(game) -> void:
 	for m in [body, face, arms]:
 		m.layers = 3                             # 2번 층: 괴물 전용 조명
 		m.extra_cull_margin = 2.0
+	body.layers = 2                              # 등불은 털에 닿지 않는다 (stage.gd 의 NO_LAMP)
 	for s in SHAPES:
 		shape_idx[s] = face.find_blend_shape_by_name(s)
 		shape_val[s] = 0.0

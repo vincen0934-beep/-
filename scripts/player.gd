@@ -49,6 +49,7 @@ func setup(c: Camera3D) -> void:
 		m.rim = 0.15
 		m.rim_tint = 0.8
 		mesh.set_surface_override_material(i, m)
+	mesh.mesh = Stage.light_mesh("Player", mesh.mesh)
 	_stand_rest()
 	var d: Dictionary = load("res://models/player_walk.json").data
 	for b in d["rot"]:

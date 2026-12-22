@@ -5,6 +5,7 @@ varying vec3 wp;
 uniform vec3 tint = vec3(0.0);
 uniform float tint_a = 0.0;
 uniform float sigil = 0.0;
+uniform sampler2D baked : filter_linear_mipmap, repeat_disable;
 
 float seg(vec2 p, vec2 a, vec2 b) {
 	vec2 pa = p - a, ba = b - a;
@@ -17,16 +18,12 @@ float n(vec2 p) {
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y);
 }
-float fbm(vec2 p) { return n(p) * 0.5 + n(p * 2.1 + 3.0) * 0.27 + n(p * 4.3 + 9.0) * 0.15 + n(p * 9.1) * 0.08; }
 
+// 큰 결은 구워 둔 그림에서 읽고 (tools/bake_board.gd), 가까이서 보이는 잔 결만 계산한다
+vec2 baked_uv(vec2 q) { return q / vec2(1.14, 1.89) + 0.5; }
 float height(vec2 q) {
-	float plank = floor(q.x / 0.19);
-	float gap = abs(fract(q.x / 0.19) - 0.5) * 2.0;
-	vec2 g = vec2(q.x * 60.0 + h(vec2(plank)) * 40.0, q.y * 4.0 + plank * 7.0);
-	float rings = fbm(g + fbm(g * 0.4) * 3.0);
 	float fine = n(vec2(q.x * 900.0, q.y * 45.0)) * 0.35 + n(vec2(q.x * 380.0, q.y * 20.0)) * 0.4;
-	float scratch = smoothstep(0.985, 1.0, n(vec2(q.x * 8.0 + q.y * 90.0, q.y * 3.0 - q.x * 60.0)));
-	return rings * 0.55 + fine * 0.35 - smoothstep(0.965, 1.0, gap) * 1.6 - scratch * 0.5;
+	return texture(baked, baked_uv(q)).r * 1.6 - 1.0 + fine * 0.35;
 }
 
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -37,7 +34,7 @@ void fragment() {
 	float plank = floor(q.x / 0.19);
 	vec3 dark = vec3(0.022, 0.011, 0.006), light = vec3(0.20, 0.105, 0.05);
 	vec3 col = mix(dark, light, clamp(c * 1.25 + 0.1 * h(vec2(plank, 2.0)), 0.0, 1.0));
-	float stain = smoothstep(0.52, 0.72, fbm(q * 5.0 + 20.0));
+	float stain = texture(baked, baked_uv(q)).a;
 	col = mix(col, vec3(0.05, 0.006, 0.004), stain * 0.55);       // 오래된 핏자국
 	float ring = abs(length(q - vec2(-0.33, 0.12)) - 0.075);
 	col *= 1.0 - 0.45 * smoothstep(0.006, 0.0, ring);             // 잔 자국

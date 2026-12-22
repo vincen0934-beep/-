@@ -29,6 +29,10 @@ class DevilMind:                           # devil.gd 가 읽는 감정
 var mind := DevilMind.new()
 var devil: Devil
 var devil_look := Vector3(0, 1.6, 1.4)
+const NO_LAMP := 8                         # 등불이 비추지 않는 층 (방의 벽과 바닥)
+var near_side: Array = []                  # 괴물의 방에 있는 것
+var far_rooms: Array = []                  # 처음 눈뜨는 방
+var room_seen: Array = []
 var devil_alive := true                    # 매 프레임 움직일지
 var t := 0.0
 var rng := RandomNumberGenerator.new()
@@ -89,6 +93,29 @@ func setup(sfx) -> void:
 	me = Player.new()
 	add_child(me)
 	me.setup(cam)
+	for c in get_children():                   # 옆방에서 문이 닫혀 있으면 안 보이는 것들
+		if c is GeometryInstance3D and c.visible or c == devil:
+			near_side.append(c)
+	near_side.append(lamp)
+
+
+## 가볍게 줄인 모델이 있으면 그것을, 없으면 원래 것을 쓴다 (tools/make_light_models.gd)
+static func light_mesh(k: String, full: Mesh) -> Mesh:
+	var p := "res://models/light/%s.res" % k
+	return load(p) if ResourceLoader.exists(p) else full
+
+
+# 문이 닫혀 있으면 벽 너머의 방은 그리지 않는다
+func _hide_other_room() -> void:
+	var open := absf(door.rotation.y) > 0.002
+	var far_side := cam.global_position.z > door.global_position.z
+	if [open, far_side] == room_seen:
+		return
+	room_seen = [open, far_side]
+	for n in near_side:
+		n.visible = open or not far_side
+	for n in far_rooms:
+		n.visible = open or far_side
 
 
 func _env() -> void:
@@ -129,6 +156,15 @@ func _room() -> void:
 			if not cache.has(key):
 				cache[key] = _material(data[src.resource_name], not moving, src.resource_name.begins_with("Walnut") or src.resource_name.begins_with("Oxblood"))
 			m.set_surface_override_material(s, cache[key])
+	for m in room.find_children("Room*", "MeshInstance3D", true, false):
+		m.layers = NO_LAMP
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if m.name in ["RoomA_mid", "RoomA_north"]:      # 문틀이 붙은 두 덩어리(RoomA_south, RoomB_near)는 늘 그린다
+			near_side.append(m)
+		elif m.name == "RoomB_far":
+			far_rooms.append(m)
+	for n in ["Table", "ChairP", "ChairD"]:
+		near_side.append(room.find_child(n, true, false))
 	door = room.find_child("Door", true, false)
 	chair = room.find_child("ChairP", true, false)
 	chair_out(true)
@@ -216,6 +252,7 @@ func _lights() -> void:
 	lamp.light_energy = 3.0
 	lamp.light_color = Color(1, 0.82, 0.6)
 	lamp.shadow_enabled = true
+	lamp.light_cull_mask = 0xFFFFF & ~(NO_LAMP | 2)      # 그림자 빛은 닿는 것마다 한 번 더 그리므로, 탁자 둘레에만 비춘다
 	lamp.shadow_bias = 0.01
 	lamp.shadow_normal_bias = 0.5
 	add_child(lamp)
@@ -241,6 +278,26 @@ static func mat(c: Color, rough := 0.8, metal := 0.0, glow := 0.0) -> StandardMa
 		m.emission = c
 		m.emission_energy_multiplier = glow
 	return m
+
+
+# 움직이지 않는 잔조각을 재질마다 한 덩어리로 합친다. 조각마다 따로 그리면 웹에서 특히 느리다
+func _fuse(top: Node3D) -> void:
+	var by := {}
+	for mi in top.find_children("*", "MeshInstance3D", true, false):
+		var xf: Transform3D = mi.transform
+		var p: Node = mi.get_parent()
+		while p != top:
+			xf = p.transform * xf
+			p = p.get_parent()
+		var k: Material = mi.material_override
+		if not by.has(k):
+			by[k] = SurfaceTool.new()
+			by[k].begin(Mesh.PRIMITIVE_TRIANGLES)
+		by[k].append_from(mi.mesh, 0, xf)
+	for c in top.get_children():
+		c.free()
+	for k in by:
+		put(by[k].commit(), k, Vector3.ZERO, top)
 
 
 func put(mesh: Mesh, m: Material, p: Vector3, parent: Node3D = self) -> MeshInstance3D:
@@ -273,24 +330,28 @@ func _board() -> void:
 	pm.size = Vector2(1.14, 1.89)
 	var sm := ShaderMaterial.new()
 	sm.shader = load("res://shaders/board.gdshader")
+	sm.set_shader_parameter("baked", load("res://images/board.png"))
 	board_mat = sm
 	put(pm, sm, Vector3(0, FLOOR, 0))
+	var edge := Node3D.new()
+	add_child(edge)
 	# 장비 홈 8개: 플레이어 앞쪽에 한 줄
 	var hole := mat(Color(0.015, 0.009, 0.007), 1.0)
 	var brass := mat(Color(0.42, 0.28, 0.12), 0.45, 0.4)
 	for i in 8:
 		var c := slot_pos(i)
-		put(box(Vector3(0.118, 0.0016, 0.118)), hole, c)
+		put(box(Vector3(0.118, 0.0016, 0.118)), hole, c, edge)
 		for s in [-1.0, 1.0]:
-			put(box(Vector3(0.126, 0.005, 0.004)), brass, c + Vector3(0, 0.0015, s * 0.061))
-			put(box(Vector3(0.004, 0.005, 0.126)), brass, c + Vector3(s * 0.061, 0.0015, 0))
+			put(box(Vector3(0.126, 0.005, 0.004)), brass, c + Vector3(0, 0.0015, s * 0.061), edge)
+			put(box(Vector3(0.004, 0.005, 0.126)), brass, c + Vector3(s * 0.061, 0.0015, 0), edge)
 		slot_items.append(null)
 		slot_shown.append("")
 	# 싸움판 둘레의 홈
 	var h := Fight.HALF * U
 	for s in [-1.0, 1.0]:
-		put(box(Vector3(h.x * 2.0 + 0.012, 0.0012, 0.004)), hole, Vector3(0, FLOOR + 0.0006, CZ + s * (h.y + 0.004)))
-		put(box(Vector3(0.004, 0.0012, h.y * 2.0 + 0.012)), hole, Vector3(s * (h.x + 0.004), FLOOR + 0.0006, CZ))
+		put(box(Vector3(h.x * 2.0 + 0.012, 0.0012, 0.004)), hole, Vector3(0, FLOOR + 0.0006, CZ + s * (h.y + 0.004)), edge)
+		put(box(Vector3(0.004, 0.0012, h.y * 2.0 + 0.012)), hole, Vector3(s * (h.x + 0.004), FLOOR + 0.0006, CZ), edge)
+	_fuse(edge)
 	# 네 귀퉁이의 초와 촛농
 	var k := 0
 	for q in [Vector3(-0.53, 0, -0.60), Vector3(0.53, 0, -0.60), Vector3(-0.53, 0, 0.35), Vector3(0.53, 0, 0.35)]:
@@ -351,6 +412,7 @@ func _candle(p: Vector3, c: Color, h: float, light: bool, sd := 1) -> Dictionary
 		var d := 0.014 + 0.017 * fmod(i * 0.61 + sd * 0.3, 1.0)
 		var b := put(ball, wax, Vector3(cos(a) * d, 0.0, sin(a) * d), root)
 		b.scale = Vector3(0.022, 0.008 + 0.006 * (i % 3), 0.018)
+	_fuse(root)
 	var fm := mat(Color(1, 0.75, 0.4).lerp(c, 0.5), 1.0, 0.0, 4.0)
 	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var f := put(ball, fm, Vector3(0, h + 0.012, 0), root)
@@ -483,7 +545,8 @@ func feel(kind: String, step: int) -> void:
 func _process(delta: float) -> void:
 	t += delta
 	mind.devil_talk_t = maxf(0.0, mind.devil_talk_t - delta)
-	if devil_alive:
+	_hide_other_room()
+	if devil_alive and devil.visible:
 		devil.update(minf(delta, 0.05), devil_look)
 	var dip := 1.0
 	if fmod(t, 13.0) > 12.5:
@@ -534,6 +597,7 @@ func boss_arena(act: int) -> void:
 		1: _arena_nails()
 		2: _arena_threads()
 		3: _arena_seals()
+	_fuse(arena)
 	arena_act = act
 	arena_t = 0.0
 
@@ -595,11 +659,14 @@ func _arena_nails() -> void:
 		b.scale = Vector3(rng.randf_range(0.012, 0.045), 1, rng.randf_range(0.01, 0.03))
 		b.rotation.y = rng.randf() * TAU
 	var chain := mat(Color(0.12, 0.1, 0.09), 0.5, 0.8)
+	var ring := TorusMesh.new()
+	ring.rings = 16
+	ring.ring_segments = 8
 	for x in [-0.36, -0.12, 0.14, 0.38]:
 		var top := 1.75 + rng.randf_range(0.0, 0.25)
 		var ln := rng.randf_range(0.35, 0.55)
 		for k in int(ln / 0.02):
-			var l := put(TorusMesh.new(), chain, Vector3(x, top - k * 0.02, CZ - 0.5), arena)
+			var l := put(ring, chain, Vector3(x, top - k * 0.02, CZ - 0.5), arena)
 			l.scale = Vector3.ONE * 0.012
 			l.rotation = Vector3(PI / 2, (k % 2) * PI / 2, 0)
 
