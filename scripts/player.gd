@@ -7,6 +7,7 @@ const EYE := 1.62
 const SIT_SCALE := 1.25                    # 의자와 탁자가 커서 앉은 몸을 맞춘다
 const STAND_Z := 1.01                      # 의자가 뒤에 붙었을 때 서 있는 자리
 const SIT_HIPS := Vector3(0.05, 0.86, 1.54)
+const PUSH_AT := Vector3(1.30, 1.55, 0.164)  # 문을 미는 손바닥이 닿는 곳 (문 기준, 쇠띠와 쇠띠 사이)
 const PALM := Vector3(0.06, -0.185, -0.35)  # 병사를 올린 손바닥 (카메라 기준)
 
 var mode := "off"
@@ -25,8 +26,9 @@ var g := {}                                # 뼈 -> 지금 자세 (몸 기준)
 var head := false
 var amount := 0.0                          # 걷는 정도 0~1
 var last := Vector3.ZERO
-var reach := 0.0                           # 오른손을 앞으로 뻗은 정도
+var reach := 0.0                           # 오른손바닥을 문에 댄 정도
 var reach_to := 0.0
+var push_on: Node3D                        # 손바닥으로 미는 문
 var t := 0.0
 
 
@@ -133,16 +135,27 @@ func _follow(delta: float) -> void:
 		phase += d.length() * 3.6
 	scale = Vector3.ONE
 	rotation = Vector3(0, yaw + PI, 0)
-	position = Vector3(cam.position.x, 0.0, cam.position.z) + Basis(Vector3.UP, yaw) * Vector3(0, 0, 0.13)
+	position = Vector3(cam.position.x, 0.0, cam.position.z) + Basis(Vector3.UP, yaw) * Vector3(0, 0, lerpf(0.13, -0.05, smoothstep(0.0, 1.0, reach)))      # 밀 때는 어깨가 앞으로 나온다
 	_from_walk(amount)
 	var sway := sin(t * 1.4) * 0.006
 	if mode == "carry":                        # 손바닥을 위로 펴고 병사를 받친다
 		var p := PALM + Vector3(0.015, -0.012, 0.075)
 		_arm("R", _cam_to_me(p + Vector3(0, sway, 0)), Vector3(0.6, -0.9, 0.2), _cam_dir(Vector3(-0.22, 0.05, -1)), _cam_dir(Vector3(0, 1, 0.05)))
-	elif reach > 0.0:                          # 문이나 의자로 뻗는 손
+	elif reach > 0.0 and push_on:              # 손가락을 세우고 손바닥을 문에 붙인다. 문이 돌면 손도 문을 따라간다
 		var k := smoothstep(0.0, 1.0, reach)
 		var from: Vector3 = g["HandR"].origin
-		_arm("R", from.lerp(_cam_to_me(Vector3(0.17, -0.20, -0.44)), k), Vector3(0.7, -0.8, 0.1), Vector3(0, -1, 0).slerp(_cam_dir(Vector3(-0.1, 0.25, -1)), k), Vector3(1, 0, 0).slerp(_cam_dir(Vector3(-0.25, -0.9, -0.3)), k))
+		var n := push_on.global_basis.z.normalized()
+		var up := (Vector3.UP - push_on.global_basis.x.normalized() * 0.18).normalized()
+		var to := _w(push_point() - up * 0.085 + n * 0.025)
+		var me := transform.basis.orthonormalized().inverse()
+		var fwd := Vector3(0, 0, 1)
+		var fingers := Vector3(0, -1, 0).slerp(fwd, minf(k * 2.0, 1.0)) if k < 0.5 else fwd.slerp(me * up, k * 2.0 - 1.0)
+		var palm := Vector3(1, 0, 0).slerp(Vector3(0, -1, 0), minf(k * 2.0, 1.0)) if k < 0.5 else Vector3(0, -1, 0).slerp(me * -n, k * 2.0 - 1.0)
+		_arm("R", from.lerp(to, k), Vector3(-0.6, -0.8, 0.0), fingers, palm)
+
+
+func push_point() -> Vector3:                  # 손바닥이 닿는 곳 (세상 자리)
+	return push_on.global_transform * PUSH_AT
 
 
 var drive := false                         # 걸음을 카메라 움직임으로 센다 (연출). 아니면 main 이 phase 를 넣는다
