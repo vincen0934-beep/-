@@ -192,7 +192,14 @@ func walk_in() -> void:
 		await process_frame
 	key(KEY_W, false)
 	ok(m.hud.hint.contains("앉기"), "의자까지 걸어가면 앉기 안내가 나온다", [m.walker.position, m.stage.chair.position])
+	ok(m.door_phase == 2, "방에 들어오면 문이 닫힐 준비를 한다", [m.door_phase, m.walker.position])
+	var entered: float = Engine.get_process_frames() - (3.0 - m.door_wait) * 60.0      # --fixed-fps 60: 한 프레임 = 1/60초
 	await tap(KEY_E)
+	await until(func(): return m.door_phase == 3, "문이 쾅 닫힘", 400)
+	var sec: float = (Engine.get_process_frames() - entered) / 60.0
+	ok(sec > 2.8 and sec < 3.4, "들어오고 3초 뒤에 닫힌다", sec)
+	await frames(40)
+	ok(m.stage.door.rotation.y < 0.01, "문이 끝까지 닫혔다", m.stage.door.rotation.y)
 
 
 func intro() -> void:
