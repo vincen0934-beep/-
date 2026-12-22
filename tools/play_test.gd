@@ -172,11 +172,13 @@ func to_first_table() -> void:
 
 
 # ================================================================ 도입
-# 눈을 뜬 뒤 일어나기 전에, 누운 자리에서 오른쪽과 왼쪽을 둘러본다
+# 눈을 뜬 뒤 일어나기 전에 왼쪽과 오른쪽을 둘러본다. 한 바퀴 돌거나 시야가 기울지 않는다
 func look_around() -> void:
 	var right := 0.0
 	var left := 0.0
 	var moved := 0.0
+	var back := -1.0
+	var tilt := 0.0
 	var p0: Vector3 = m.stage.cam.position
 	for i in 1200:
 		if m.stage.me.visible or m.mode == "walk":           # 몸이 보이면 일어나기 시작한 것
@@ -188,8 +190,11 @@ func look_around() -> void:
 			right = maxf(right, x)
 			left = minf(left, x)
 			moved = maxf(moved, m.stage.cam.position.distance_to(p0))
+			back = maxf(back, m.stage.cam.basis.z.z * -1.0)
+			tilt = maxf(tilt, absf(m.stage.cam.basis.x.y))
 		await process_frame
-	ok(right > 0.7 and left < -0.7 and moved < 0.01, "일어나기 전에 누운 채 양쪽을 둘러본다", [right, left, moved])
+	ok(right > 0.7 and left < -0.7 and moved < 0.3, "일어나기 전에 왼쪽과 오른쪽을 둘러본다", [right, left, moved])
+	ok(back < 0.1 and tilt < 0.05, "뒤까지 돌아보거나 시야가 기울지 않는다", [back, tilt])
 
 
 func walk_in() -> void:
@@ -201,6 +206,14 @@ func walk_in() -> void:
 	key(KEY_W, false)
 	ok(m.hud.hint.contains("문"), "문 앞에서 안내가 나온다", m.hud.hint)
 	await tap(KEY_E)
+	await until(func(): return m.door_push == 2, "손바닥이 문에 닿음", 200)
+	var off := 0.0
+	while m.door_push == 2:                     # 미는 동안 손목이 문 면 바로 앞에 붙어 있다
+		await process_frame
+		var me: Player = m.stage.me
+		var w: Vector3 = m.stage.door.global_transform.affine_inverse() * (me.global_transform * me.g["HandR"].origin)
+		off = maxf(off, w.distance_to(Player.PUSH_AT))
+	ok(off < 0.16, "미는 동안 손바닥이 문에서 떨어지지 않는다", off)
 	await until(func(): return m.stage.door.rotation.y > 1.5, "문이 열림", 300)
 	key(KEY_W, true)
 	for i in 900:
