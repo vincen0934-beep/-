@@ -1054,9 +1054,12 @@ func show_settings(from_pause := false) -> void:
 	ob.item_selected.connect(func(i): m.set_opt("res", m.RESOLUTIONS[i]))
 	rh.add_child(ob)
 	v.add_child(rh)
+	rh.visible = not m.web                     # 웹에서는 브라우저 창 크기를 따른다
 	var fs := CheckButton.new()
 	fs.text = "전체화면"
 	fs.add_theme_font_size_override("font_size", 17)
+	if m.web:                                  # 브라우저에서 Esc 로 전체화면이 풀렸을 수 있다
+		m.opt["fullscreen"] = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 	fs.button_pressed = m.opt["fullscreen"]
 	fs.toggled.connect(func(x):
 		m.set_opt("fullscreen", x)
@@ -1236,6 +1239,8 @@ func _draw_overlay() -> void:
 	if m == null:
 		return
 	var sz := overlay.size
+	if m.free_mouse() and not m.paused:
+		_str(Vector2(sz.x * 0.5, sz.y * 0.56), "화면을 클릭하면 마우스로 둘러볼 수 있다", 21, Color(1, 0.92, 0.78), f_bold, true)
 	if hint != "":
 		_str(Vector2(sz.x * 0.5, sz.y * 0.64), hint, 21, Color(1, 0.92, 0.78), f_bold, true)
 	if m.mode == "walk":
