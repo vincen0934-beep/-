@@ -53,7 +53,11 @@ var stage: Stage
 var board: BoardView
 var hud: Hud
 var sfx
-var opt := {"mouse": 1.0, "bright": 1.0, "master": 1.0, "sfx": 1.0, "music": 0.8, "shake": true, "bob": true, "subtitle": true, "fullscreen": false, "res": "1280x720"}
+var opt := {"mouse": 1.0, "bright": 1.0, "master": 1.0, "sfx": 1.0, "music": 0.8, "shake": true, "bob": true, "subtitle": true, "fullscreen": false, "res": "1280x720", "quality": "auto", "show_fps": false}
+# 화질: [계단 현상 줄이기, 3D 를 그리는 크기의 비율, 빛 번짐]. 글자와 메뉴는 늘 또렷하다
+const LEVELS := [[Viewport.MSAA_4X, 1.0, true], [Viewport.MSAA_2X, 1.0, true], [Viewport.MSAA_2X, 0.8, true], [Viewport.MSAA_DISABLED, 0.7, true], [Viewport.MSAA_DISABLED, 0.55, false]]
+const QUALITY := {"auto": "자동", "high": "높음", "mid": "보통", "low": "낮음"}
+const QUALITY_LEVEL := {"high": 0, "mid": 2, "low": 4}
 const RESOLUTIONS := ["1280x720", "1600x900", "1920x1080", "2560x1440"]
 var meta := {"intro_seen": false, "enemies": {}, "items": {}, "lines": [], "runs": 0, "wins": 0, "duos": {}, "flick_told": false}
 var speed := 1
@@ -142,6 +146,8 @@ func _ready() -> void:
 	_make_hands()
 	for k in opt:
 		set_opt(k, opt[k])
+	if web:
+		get_viewport().size_changed.connect(func(): _level(level))
 	to_title()
 
 
@@ -157,9 +163,62 @@ func set_opt(k: String, v) -> void:
 			AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(maxf(0.0001, v)))
 		"master":
 			AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, v)))
+		"quality":
+			_level(QUALITY_LEVEL.get(v, 1 if web else 0))
 		"fullscreen", "res":
 			_apply_window()
 	_save_meta()
+
+
+var level := 0                             # 지금 쓰는 LEVELS 의 번호
+var pace_t := 0.0                          # 자동 화질: 프레임을 재는 중
+var pace_n := 0
+var pace_was := 0.0                        # 화질을 낮추기 전의 프레임 시간 (0 이면 낮춘 적 없음)
+var pace_mode := ""                        # 같은 장면끼리만 견준다
+var pace_miss := 0                         # 낮춰도 빨라지지 않은 횟수
+
+
+func _level(n: int) -> void:
+	level = n
+	pace_t = -1.0                              # 바꾼 직후의 버벅임은 재지 않는다
+	pace_n = 0
+	var vp := get_viewport()
+	vp.msaa_3d = LEVELS[n][0]
+	vp.scaling_3d_scale = LEVELS[n][1]
+	if web:                                    # 아주 큰 화면에서도 3D 는 1080p 만큼만 그린다
+		vp.scaling_3d_scale *= minf(1.0, sqrt(1920.0 * 1080.0 / maxf(1.0, DisplayServer.window_get_size().x * DisplayServer.window_get_size().y)))
+	stage.env.glow_enabled = LEVELS[n][2]
+
+
+# 자동 화질: 1.5초 동안 1초에 48장을 못 그리면 한 단계 낮춘다. 두 번 낮춰도 그대로인데
+# 그럭저럭 나오면(1초에 25장 이상) 화질 탓이 아니므로 되돌린다
+func _pace(delta: float) -> void:
+	if opt["quality"] != "auto" or quiet or mode == "title" or pace_miss >= 2:
+		return
+	if delta > 2.0 or mode != pace_mode or paused:      # 다른 탭에 가 있었거나 장면이 바뀌었다
+		pace_mode = mode
+		pace_was = 0.0
+		pace_t = -1.0
+		pace_n = 0
+		return
+	pace_t += delta
+	if pace_t <= 0.0:
+		return
+	pace_n += 1
+	if pace_t < 1.5 or pace_n < 4:
+		return
+	var each := pace_t / pace_n
+	pace_t = 0.0
+	pace_n = 0
+	if pace_was > 0.0:
+		pace_miss = pace_miss + 1 if each > pace_was * 0.93 else 0
+		pace_was = 0.0
+		if pace_miss >= 2 and each < 1.0 / 25.0:
+			_level(1 if web else 0)
+			return
+	if each > 1.0 / 48.0 and level < LEVELS.size() - 1:
+		pace_was = each
+		_level(mini(level + (2 if each > 1.0 / 25.0 else 1), LEVELS.size() - 1))
 
 
 # 전체화면과 창 크기. 시험 중(화면 밖 창)에는 창을 건드리지 않는다
@@ -1562,6 +1621,8 @@ func _on_event(k: String, d: Dictionary) -> void:
 func _process(delta: float) -> void:
 	if web:
 		_watch_mouse()
+	_pace(delta)
+	get_viewport().disable_3d = mode == "title" and hud.menu != null and hud.menu.age > 2.0      # 처음 화면은 그림이라 뒤의 방을 그리지 않는다
 	if paused:
 		return
 	delta = minf(delta, 0.1)
