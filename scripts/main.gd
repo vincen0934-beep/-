@@ -9,6 +9,7 @@ const TABLE_PITCH := -19.0
 const FIGHT_POS := Vector3(0.0, 1.78, 0.50)
 const FIGHT_PITCH := -51.0
 const EYE := 1.62                          # 병사의 눈높이
+const DOOR_IN_Z := 6.0                     # 문(z 6.6~7.0)을 지나 이보다 안쪽이면 괴물의 방에 들어온 것
 
 const LINES := {
 	"give": ["내가 가진 영혼 중에 제일 약한 놈이다."],
@@ -73,6 +74,10 @@ var yaw := 0.0
 var pitch := 0.0
 var walker: CharacterBody3D
 var walk_phase := 0.0
+# 도입의 문: 0 닫힘, 1 열림, 2 방에 들어옴(쾅 닫히기를 기다림), 3 쾅 닫혀 잠김
+var door_phase := 0
+var door_wait := 0.0
+var door_jolt := 0.0                       # 문이 닫힐 때 시점이 흔들리는 세기
 var vm: Node3D                             # 투구 안에서 보이는 두 손
 var vm_r: Node3D
 var vm_l: Node3D
@@ -291,6 +296,7 @@ func to_title() -> void:
 	mode = "title"
 	mouse(false)
 	stage.door.rotation.y = 0.0
+	door_phase = 0
 	stage.chair_out(true)
 	stage.me.show_as("off")
 	stage.devil_look = Vector3(0.6, 1.7, 2.5)
@@ -388,6 +394,8 @@ func _intro() -> void:
 	cam_to(eye, eye + Vector3(0, -0.02, -1), 2.25, 64.0)
 	await wait(2.3)
 	if not alive(id): return
+	door_phase = 0
+	door_wait = 0.0
 	if skipping:                               # 건너뛰기: 앉아서 병사를 받는 자리로
 		_receive()
 		return
@@ -416,7 +424,12 @@ func _walk(delta: float) -> void:
 	if floorf(old / PI) != floorf(walk_phase / PI):
 		sfx.play("step", -6.0, randf_range(0.7, 0.85))
 	var b := sin(walk_phase * 2.0) * 0.018 * minf(v, 1.0) if opt["bob"] else 0.0
-	stage.cam.transform = Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0)), walker.position + Vector3(0, 1.62 + b, 0))
+	if door_phase == 1 and walker.position.z < DOOR_IN_Z:        # 문턱을 넘어 방에 들어왔다
+		door_phase = 2
+		door_wait = 3.0
+	door_jolt = move_toward(door_jolt, 0.0, delta * 2.5)
+	var j := Vector3(sin(t * 61.0), sin(t * 47.0 + 1.3), 0.0) * 0.025 * door_jolt
+	stage.cam.transform = Transform3D(Basis.from_euler(Vector3(pitch + j.y * 0.4, yaw, 0)), walker.position + Vector3(0, 1.62 + b, 0) + j)
 	stage.cam.fov = 64.0
 	stage.devil_look = stage.cam.position
 	hud.hint = {"door": "[E] 문 열기", "chair": "[E] 앉기", "": ""}[_near()]
@@ -427,12 +440,22 @@ func _near() -> String:
 	var p := stage.cam.position
 	var f := -stage.cam.basis.z
 	var d := Vector3(0, 1.1, 6.8) - p
-	if stage.door.rotation.y < 0.01 and Vector2(d.x, d.z).length() < 2.6 and Vector2(f.x, f.z).normalized().dot(Vector2(d.x, d.z).normalized()) > 0.75:
+	if door_phase == 0 and stage.door.rotation.y < 0.01 and Vector2(d.x, d.z).length() < 2.6 and Vector2(f.x, f.z).normalized().dot(Vector2(d.x, d.z).normalized()) > 0.75:
 		return "door"
 	d = stage.chair.position + Vector3(0, 1.0, 0) - p
 	if p.z < 6.0 and Vector2(d.x, d.z).length() < 2.0 and f.dot(d.normalized()) > 0.35:
 		return "chair"
 	return ""
+
+
+# 뒤에서 문이 세게 닫히고 잠긴다. 다시 열 수 없다
+func _slam_door() -> void:
+	door_phase = 3
+	stage.slam_door(0.22)
+	sfx.play_later("slam", 0.2, 4.0, 0.62)
+	sfx.play_later("boom", 0.2, 0.0, 0.55)
+	sfx.play_later("lock", 0.75, 0.0, 0.8)
+	get_tree().create_timer(0.2, false).timeout.connect(func(): door_jolt = 1.0)
 
 
 func _use() -> void:
@@ -443,6 +466,7 @@ func _use() -> void:
 			sfx.play("door")
 			stage.open_door(1.8)
 			stage.door.rotation.y = 0.011
+			door_phase = 1
 		"chair":
 			hud.hint = ""
 			_sit()
@@ -546,6 +570,7 @@ func _receive(id := -1) -> void:
 	stage.chair.position = Stage.CHAIR_IN
 	stage.chair.rotation.y = 0.0
 	stage.door.rotation.y = 0.0
+	door_phase = 0
 	stage.me.sit_down()
 	sfx.play_bgm("bgm_normal")
 	sfx.ambient("amb_drone", 0.0)
@@ -1326,6 +1351,10 @@ func _process(delta: float) -> void:
 		return
 	delta = minf(delta, 0.1)
 	t += delta
+	if door_phase == 2:                        # 방에 들어오고 3초 뒤 문이 쾅 닫힌다 (그 사이 의자에 앉아도)
+		door_wait -= delta
+		if door_wait <= 0.0:
+			_slam_door()
 	match mode:
 		"walk":
 			_walk(delta)

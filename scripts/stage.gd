@@ -417,8 +417,24 @@ func boon_flare(id: String) -> void:           # 가호가 발동한 초가 크�
 		boon_nodes[i]["e"] = 2.5
 
 
+var door_tw: Tween
+
+
 func open_door(sec := 1.8) -> void:
-	create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).tween_property(door, "rotation:y", PI / 2, sec)
+	if door_tw:
+		door_tw.kill()
+	door_tw = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	door_tw.tween_property(door, "rotation:y", PI / 2, sec)
+
+
+# 문이 점점 빨라지며 세게 닫히고, 문틀에 부딪혀 살짝 튕긴다
+func slam_door(sec := 0.22) -> void:
+	if door_tw:
+		door_tw.kill()
+	door_tw = create_tween()
+	door_tw.tween_property(door, "rotation:y", 0.0, sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	door_tw.tween_property(door, "rotation:y", 0.035, 0.07).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	door_tw.tween_property(door, "rotation:y", 0.0, 0.12).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 
 func feel(kind: String, step: int) -> void:
