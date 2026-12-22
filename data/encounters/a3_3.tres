@@ -39,5 +39,5 @@ units = Array[Dictionary]([{
 "x": 0.0,
 "y": -6.2
 }])
-hp_mul = 3.18
-dmg_mul = 1.2189999999999999
+hp_mul = 2.6076
+dmg_mul = 0.8532999999999998

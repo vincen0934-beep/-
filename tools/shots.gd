@@ -377,10 +377,35 @@ func run(names: Array) -> void:
 				await frames(12)
 				await shot("practice_block")
 				m.test_block = false
+				await frames(20)
+				m.press["parry"] = true
+				for i in 8:
+					await frames(3)
+					await shot("swat_%d" % i)
 				m.yaw = PI
 				m.pitch = 0.5
 				await frames(12)
 				await shot("practice_back")
+			"parry":                               # 못 찌르기를 두 번 쳐내고 치명 일격까지
+				await boss(1, "parry", [1])
+				var pf: Fight = m.fight
+				var pu: Fight.Unit = pf.units[0]
+				pf.pos = pu.pos + Vector2(0, 2.4)
+				for w in 2:
+					pu.state = "recover"
+					pu.st = 9.0
+					pf.teles.clear()
+					m.press["parry"] = true
+					await frames(5)
+					pf.hurt(5, pu, pu.name, pu.pos, false, true)
+					for i in 3:
+						await frames(3)
+						await shot("parry_%d_%d" % [w, i])
+					await frames(20)
+				m.press["attack"] = true
+				for i in 6:
+					await frames(4)
+					await shot("riposte_%d" % i)
 			"boss1":
 				await boss(1, "boss1", [2, 4, 6, 7, 9, 11, 13, 15])
 			"boss2":
@@ -409,11 +434,30 @@ func run(names: Array) -> void:
 				await frames(170)
 				await shot("leave_3")
 			"codex":
-				m.to_title()
+				fresh(1, 1, "fight")
+				m.run.finish_fight(true, 30)
+				m.to_table()
 				m.meta["enemies"] = {"lancer": true, "butcher": true}
+				var k := 0
+				for id in DB.items:
+					k += 1
+					if k % 3:
+						m.meta["items"][id] = true
+				for i in 4:
+					m.hud.show_codex(i)
+					await frames(12)
+					await shot("codex_%d" % i)
 				m.hud.show_codex()
-				await frames(40)
-				await shot("codex")
+				await frames(4)
+				var mo := InputEventMouseMotion.new()      # 첫 칸에 마우스를 올린다
+				mo.position = Vector2(root.size) * Vector2(0.19, 0.36)
+				mo.global_position = mo.position
+				root.push_input(mo)
+				await frames(30)
+				await shot("codex_tip")
+				var hov := root.gui_get_hovered_control()
+				print("설명: ", hov.tooltip_text if hov else "없음")
+				m.hud.close_modal()
 			"settings":
 				m.to_title()
 				m.hud.show_settings()

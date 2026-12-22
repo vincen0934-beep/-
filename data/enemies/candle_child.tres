@@ -12,6 +12,7 @@ max_hp = 9
 speed = 2.9
 radius = 0.28
 special = "burst"
+jab = 1
 behavior = "작고 약하지만 떼로 온다. 쓰러지면 그 자리에서 촛농이 터진다."
 danger = "촛농: 쓰러지고 0.9초 뒤 발밑의 원에 피해 {scald}. 곧바로 비켜서야 한다"
 attacks = Array[Dictionary]([{

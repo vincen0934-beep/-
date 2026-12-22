@@ -290,7 +290,7 @@ func _status() -> void:
 	h.add_theme_constant_override("separation", 14)
 	h.add_child(_label(r.name, 23, INK, f_title))
 	h.add_child(_label("%d막 %s" % [r.act, "보스" if r.stage >= 5 else "%d/4" % r.stage], 15, DIM))
-	h.add_child(_label("조각 %d" % r.shards, 18, Color(0.62, 0.86, 1.0), f_bold))
+	h.add_child(_label("조각 %d" % (r.shards - (m.fight.flick_spent if m.mode == "fight" and m.fight else 0)), 18, Color(0.62, 0.86, 1.0), f_bold))
 	v.add_child(h)
 	if m.mode != "fight":
 		v.add_child(_label("체력 %d / %d" % [mini(r.hp, st["max_hp"]), st["max_hp"]], 17, BAD if r.hp < st["max_hp"] * 0.35 else INK, f_bold))
@@ -390,7 +390,7 @@ func _slot(at: Array, id: String) -> Button:
 
 func _item_tip(id: String) -> String:
 	var it := DB.item(id)
-	var c := Traits.count(RunState.worn(m.run.equip))
+	var c := Traits.count(RunState.worn(m.run.equip) if m.run != null else [])
 	var s := "%s  [%s]\n%s" % [it.name, it.rarity, _fold(it.desc)]
 	for t in it.traits:
 		s += "\n\n" + trait_text(t, int(c.get(t, 0)))
@@ -490,8 +490,14 @@ func _info() -> void:
 
 
 # ---------------------------------------------------------------- 오른쪽 판
-func _head(s: String, small := "") -> void:
-	side_box.add_child(_label(s, 25, GOLD, f_title, true))
+func _head(s: String, small := "", codex := false) -> void:
+	var h := HBoxContainer.new()
+	h.add_child(_label(s, 25, GOLD, f_title, true))
+	if codex:                                  # 도감은 아이템을 고를 때만 펼칠 수 있다
+		var b := _button("아이템 도감", func(): show_codex(), true, 15)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(b)
+	side_box.add_child(h)
 	if small != "":
 		side_box.add_child(_label(small, 15, DIM, null, true))
 
@@ -608,7 +614,7 @@ func _prep() -> void:
 		if r.hp < r.max_hp() * 0.6:
 			side_box.add_child(_label("들어갈 때 체력이 %d까지 회복된다." % ceili(r.max_hp() * 0.6), 14, GOOD, null, true))
 		side_box.add_child(_label("전술  %s  ·  %s" % [RunState.TACTICS[r.tactic], BOSS_TEXT[r.tactic]], 14, GOLD, null, true))
-		side_box.add_child(_label("WASD 이동 · 마우스 시점 · 왼쪽 클릭 공격 · 오른쪽 클릭 방어" + (" · Space 회피" if r.tactic == "hunt" else "") + "\n공격이 닿기 직전 0.25초 안에 막으면 피해 없이 튕겨 낸다.", 14, DIM, null, true))
+		side_box.add_child(_label("WASD 이동 · 마우스 시점 · 왼쪽 클릭 공격 · 오른쪽 클릭 방어" + (" · Space 회피" if r.tactic == "hunt" else "") + "\n공격이 닿기 직전 0.25초 안에 막으면 피해 없이 튕겨 낸다.\nF 패링: 왼팔의 방패로 공격을 쳐낸다. %d번 쳐내면 보스의 자세가 무너지고, 다음 공격이 %d배의 치명 일격이 된다. 헛치면 무방비다. 붉은 예고는 쳐낼 수 없다." % [Fight.POSTURE, int(Fight.RIPOSTE_MUL)], 14, DIM, null, true))
 	var go := _button("투구 안으로 들어간다" if enc.boss else "전투 시작", func(): m.act("start"), true, 21)
 	go.custom_minimum_size.y = 50
 	side_box.add_child(go)
@@ -686,7 +692,7 @@ func _gain_note(id: String) -> void:           # 고르면 무엇이 달라지�
 
 func _loot(title: String, small: String) -> void:
 	var r: RunState = m.run
-	_head(title, small)
+	_head(title, small, true)
 	if r.phase == "loot":
 		side_box.add_child(_label("영혼 조각 +%d%s" % [r.last_gain, "   체력 +%d" % r.last_heal if r.last_heal > 0 else ""], 15, Color(0.62, 0.86, 1.0), f_bold))
 		for s in m.last_summary:
@@ -711,7 +717,7 @@ func _loot(title: String, small: String) -> void:
 func _pending() -> void:
 	var r: RunState = m.run
 	var it := DB.item(r.pending)
-	_head("자리가 없다", "장비 8칸과 보관함 4칸이 모두 찼다. 아래에서 바꿀 칸을 고르거나, 새 장비를 팔거나, 취소한다.")
+	_head("자리가 없다", "장비 8칸과 보관함 4칸이 모두 찼다. 아래에서 바꿀 칸을 고르거나, 새 장비를 팔거나, 취소한다.", true)
 	var b := _card(r.pending, -5)
 	b.toggle_mode = false
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -738,7 +744,7 @@ func _boon() -> void:
 
 func _shop() -> void:
 	var r: RunState = m.run
-	_head("악마의 진열대", "조각 %d개를 갖고 있다." % r.shards)
+	_head("악마의 진열대", "조각 %d개를 갖고 있다." % r.shards, true)
 	for i in r.shop.size():
 		side_box.add_child(_card(r.shop[i]["id"], i, DB.item(r.shop[i]["id"]).price, r.shop[i]["sold"]))
 	if card >= 0 and card < r.shop.size() and not r.shop[card]["sold"]:
@@ -825,6 +831,12 @@ func _pact() -> void:
 
 # ---------------------------------------------------------------- 전투 중
 func _fight_bar() -> void:
+	var f: Fight = m.fight
+	if f != null and not f.boss_fight:         # 튕기기: 남은 횟수와 값. 쓸 수 없으면 흐려진다
+		var c := _button("튕기기 %d/%d  %s" % [f.flick_left(), Fight.FLICK_MAX, flick_price(f)], func(): say("적에게 마우스를 올리고 왼쪽 클릭하면 튕긴다.", 3.0), f.flick_ready(), 16)
+		c.focus_mode = Control.FOCUS_NONE
+		c.tooltip_text = "적을 밀치고 %.1f초 기절시킨다. 준비하던 공격은 끊긴다.\n전투마다 %d번. 첫 번째는 무료, 다음은 영혼 조각 %d개 (전투가 끝날 때 낸다)." % [Fight.FLICK_STUN, Fight.FLICK_MAX, Fight.FLICK_COST]
+		bar.add_child(c)
 	bar.add_child(_label("휠: 가까이 보기", 14, DIM))
 	for k in [1, 2]:
 		var b := _button("%d배속" % k, func(): m.act("speed", k), true, 16)
@@ -833,6 +845,48 @@ func _fight_bar() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		bar.add_child(b)
 	bar.reset_size()
+
+
+func flick_price(f: Fight) -> String:
+	if f.flick_left() <= 0:
+		return "다 썼다"
+	return "무료" if f.flick_cost() == 0 else "조각 %d" % f.flick_cost()
+
+
+# 공격을 준비하는 적의 머리 위: 보통은 주황 느낌표, 강한 공격은 크고 붉은 마름모. 테두리가 다 차면 때린다
+func _warn(p: Vector2, u: Fight.Unit) -> void:
+	var big := Fight.strong(u.atk)
+	var r := 23.0 + 2.5 * sin(m.t * 12.0) if big else 18.0
+	var c := Color(1, 0.12, 0.2) if big else Color(1, 0.62, 0.15)
+	p.y = maxf(p.y - r - 8.0, 90.0)            # 가까이 볼 때 화면 위로 나가지 않게
+	if big:
+		var q := PackedVector2Array([p + Vector2(0, -r - 5), p + Vector2(r + 5, 0), p + Vector2(0, r + 5), p + Vector2(-r - 5, 0)])
+		overlay.draw_colored_polygon(q, Color(0.16, 0, 0.02, 0.9))
+		q.append(q[0])
+		overlay.draw_polyline(q, c, 4.0, true)
+	else:
+		overlay.draw_circle(p, r, Color(0.08, 0.04, 0, 0.85))
+	overlay.draw_arc(p, r - 3.0, -PI / 2, -PI / 2 + TAU * clampf(1.0 - u.st / maxf(u.total, 0.01), 0.0, 1.0), 32, c, 4.0, true)
+	_str(p + Vector2(0, 11 if big else 9), "!", 30 if big else 25, Color(1, 0.9, 0.85) if big else c, f_bold, true)
+
+
+# 마우스를 올린 적: 튕길 수 있으면 금색, 없으면 회색
+func _flick_mark(cam: Camera3D, f: Fight) -> void:
+	var u: Fight.Unit = m.flick_u if m.flick_u != null else m.flick_hover()
+	if u == null:
+		return
+	var on := f.can_flick(u)
+	var c := GOLD if on else Color(0.6, 0.57, 0.53, 0.8)
+	var pts := PackedVector2Array()
+	for i in 33:
+		pts.append(cam.unproject_position(Stage.at(u.pos + Vector2.from_angle(TAU * i / 32.0) * (u.def.radius + 0.45), 0.05)))
+	overlay.draw_polyline(pts, Color(0, 0, 0, 0.7), 6.0, true)
+	overlay.draw_polyline(pts, c, 3.0, true)
+	var low := pts[0]
+	for q in pts:
+		if q.y > low.y:
+			low = q
+	_str(low + Vector2(0, 20), "튕기기 · %s" % flick_price(f) if on or f.flick_left() <= 0 else "조각이 모자란다 (%d)" % f.flick_cost(), 15, c, f_bold, true)
 
 
 # ================================================================ 타이틀, 결과
@@ -853,7 +907,7 @@ func _title() -> void:
 	list.append(["새 판", func(): m.act("new")])
 	if m.meta["intro_seen"]:
 		list.append(["도입부터 다시 보기", func(): m.act("new_intro")])
-	list += [["도감", func(): show_codex()], ["설정", func(): show_settings()], ["끝내기", func(): m.act("quit")]]
+	list += [["설정", func(): show_settings()], ["끝내기", func(): m.act("quit")]]
 	for x in list:
 		var b := _button(x[0], x[1], true, 20)
 		b.custom_minimum_size = Vector2(290, 46)
@@ -1026,44 +1080,104 @@ func show_settings(from_pause := false) -> void:
 			close_modal(), true, 19))
 
 
-func show_codex() -> void:
-	var v := _open_modal("도감", 860)
+const CODEX := ["아이템", "시너지", "몬스터", "기록"]
+const UNSEEN := "아직 한 번도 보지 못했다."
+
+
+# 도감: 그림, 이름, 시너지만 보이고 설명은 마우스를 올리면 뜬다. 한 번도 못 본 것은 ??? 로 남는다
+func show_codex(tab := 0) -> void:
+	var v := _open_modal("도감", 940)
+	var top := HBoxContainer.new()
+	for i in CODEX.size():
+		var b := _button(CODEX[i], func(): show_codex(i), true, 17)
+		b.toggle_mode = true
+		b.button_pressed = i == tab
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(b)
+	v.add_child(top)
 	var sc := ScrollContainer.new()
 	sc.custom_minimum_size.y = 440
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(sc)
-	var b := VBoxContainer.new()
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sc.add_child(b)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(box)
 	var me: Dictionary = m.meta
-	b.add_child(_label("마주친 적  %d / %d" % [me["enemies"].size(), DB.enemies.size() - 1], 18, GOLD, f_bold))
-	for id in DB.enemies:
-		if id != "knot":
-			var d := DB.enemy(id)
-			if me["enemies"].has(id):
-				b.add_child(_label("%s | %s" % [d.name, d.behavior], 15, INK, null, true))
-	b.add_child(_label("본 장비  %d / %d" % [me["items"].size(), DB.items.size()], 18, GOLD, f_bold))
-	for id in DB.items:
-		var it := DB.item(id)
-		if me["items"].has(id):
-			b.add_child(_label("%s [%s] | %s" % [it.name, " · ".join([it.rarity, _trait_names(id)]), it.desc], 15, RARITY[it.rarity].lerp(INK, 0.5), null, true))
-	b.add_child(_label("시너지", 18, GOLD, f_bold))
-	for k in Traits.LIST:
-		if k == "king" and not me["items"].has(RunState.KING):
-			continue
-		b.add_child(_label(Traits.LIST[k]["name"], 16, Traits.LIST[k]["color"], f_bold))
-		for t in Traits.LIST[k]["tiers"]:
-			b.add_child(_label("%d개 | %s" % [t["n"], t["desc"]], 15, INK, null, true))
-	if not me["duos"].is_empty():              # 찾아낸 것만. 몇 개가 더 있는지도 적지 않는다
-		b.add_child(_label("찾아낸 숨은 조합", 18, GOLD, f_bold))
-		for id in me["duos"]:
-			var st := RunState.set_def(id)
-			if not st.is_empty():
-				b.add_child(_label("%s (%s + %s) | %s" % [st["name"], DB.item(st["items"][0]).name, DB.item(st["items"][1]).name, st["desc"]], 15, INK, null, true))
-	b.add_child(_label("들은 말  %d" % me["lines"].size(), 18, GOLD, f_bold))
-	for s in me["lines"]:
-		b.add_child(_label("\"%s\"" % s, 15, INK, null, true))
+	match tab:
+		0:
+			var seen: Dictionary = me["items"].duplicate()
+			if m.run != null:                  # 지금 눈앞에 놓인 것도 본 것이다
+				seen.merge(m.run.seen_items)
+			box.add_child(_label("본 아이템  %d / %d" % [DB.items.keys().filter(func(x): return seen.has(x)).size(), DB.items.size()], 17, GOLD, f_bold))
+			var g := _grid(box, 7)
+			for r in RARITY:
+				for id in DB.items:
+					var it := DB.item(id)
+					if it.rarity == r:
+						g.add_child(_tile("items", id, it.name, RARITY[r], _trait_names(id), _item_tip(id)) if seen.has(id) else _tile("", "", "???", DIM, "", UNSEEN))
+		1:
+			for k in Traits.LIST:
+				if k == "king" and not me["items"].has(RunState.KING):
+					continue
+				box.add_child(_label(Traits.LIST[k]["name"], 16, Traits.LIST[k]["color"], f_bold))
+				for t in Traits.LIST[k]["tiers"]:
+					box.add_child(_label("%d개 | %s" % [t["n"], t["desc"]], 15, INK, null, true))
+		2:
+			var ids := DB.enemies.keys().filter(func(x): return x != "knot")
+			box.add_child(_label("마주친 몬스터  %d / %d" % [ids.filter(func(x): return me["enemies"].has(x)).size(), ids.size()], 17, GOLD, f_bold))
+			var g := _grid(box, 7)
+			for id in ids:
+				var d := DB.enemy(id)
+				g.add_child(_tile("enemies", id, d.name, INK, "", d.name + "\n" + _fold(d.behavior)) if me["enemies"].has(id) else _tile("", "", "???", DIM, "", UNSEEN))
+		3:
+			if not me["duos"].is_empty():      # 찾아낸 것만. 몇 개가 더 있는지도 적지 않는다
+				box.add_child(_label("찾아낸 숨은 조합", 17, GOLD, f_bold))
+				for id in me["duos"]:
+					var st := RunState.set_def(id)
+					if not st.is_empty():
+						box.add_child(_label("%s (%s + %s) | %s" % [st["name"], DB.item(st["items"][0]).name, DB.item(st["items"][1]).name, st["desc"]], 15, INK, null, true))
+			box.add_child(_label("들은 말  %d" % me["lines"].size(), 17, GOLD, f_bold))
+			for s in me["lines"]:
+				box.add_child(_label("\"%s\"" % s, 15, INK, null, true))
 	v.add_child(_button("닫기", close_modal, true, 19))
+
+
+func _grid(box: VBoxContainer, n: int) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = n
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 8)
+	box.add_child(g)
+	return g
+
+
+func _tile(dir: String, id: String, title: String, c: Color, sub: String, tip: String) -> Control:
+	var p := _panel(Color(0.1, 0.07, 0.06, 0.9) if dir != "" else Color(0.03, 0.025, 0.025, 0.9))
+	p.custom_minimum_size = Vector2(120, 150)
+	p.tooltip_text = tip
+	p.mouse_filter = Control.MOUSE_FILTER_PASS     # 휠은 목록으로 넘긴다
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(v)
+	if dir != "":
+		var t := TextureRect.new()
+		t.texture = icon(dir, id)
+		t.custom_minimum_size = Vector2(0, 76)
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(t)
+	else:
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+	for q in [[title, 14 if dir != "" else 24, c, f_bold], [sub, 12, GOLD, null]]:
+		if q[0] == "":
+			continue
+		var l := _label(q[0], q[1], q[2], q[3], true)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(l)
+	return p
 
 
 # ================================================================ 직접 그리는 것
@@ -1105,10 +1219,13 @@ func _draw_overlay() -> void:
 			var s := cam.unproject_position(q)
 			_hp_bar(s - Vector2(26, 0), 52, 5, float(u.hp) / u.max_hp, Color(0.8, 0.15, 0.1))
 			_marks(s + Vector2(30, 7), u, f, 13)
+			if u.state == "wind":
+				_warn(s, u)
 			if u.stun > 0.0:
 				_str(s - Vector2(0, 8), "기절", 13, Color(1, 0.95, 0.55), f_bold, true)
 			elif u.state == "open":
 				_str(s - Vector2(0, 8), "빈틈", 13, GOLD, f_bold, true)
+		_flick_mark(cam, f)
 		var hs := cam.unproject_position(Stage.at(f.pos + Vector2(0, 0.9), 0.0))
 		_hp_bar(hs - Vector2(34, 0), 68, 7, float(f.hp) / f.max_hp, Color(0.35, 0.85, 0.4) if f.hp > f.max_hp * 0.35 else Color(0.95, 0.55, 0.15))
 		_str(hs + Vector2(0, 21), "%d%s" % [f.hp, " +%d" % f.ward if f.ward > 0 else ""], 15, INK, f_bold, true)
@@ -1195,9 +1312,9 @@ func _boss_hud(sz: Vector2, f: Fight) -> void:
 	overlay.draw_arc(mid, 6 if tg == null else 9, 0, TAU, 20, Color(1, 1, 1, 0.45) if tg == null else Color(1, 0.7, 0.3, 0.95), 1.5, true)
 	if m.mode == "practice":
 		var y := 176.0
-		overlay.draw_rect(Rect2(64, y - 62, 356, 184), Color(0.02, 0.015, 0.015, 0.72))
+		overlay.draw_rect(Rect2(64, y - 62, 356, 210), Color(0.02, 0.015, 0.015, 0.72))
 		_str(Vector2(80, y - 34), "움직여 본다. 아직 아무것도 나오지 않는다", 17, GOLD)
-		for q in [["move", "WASD 이동"], ["attack", "왼쪽 클릭 공격"], ["block", "오른쪽 클릭 방어"], ["dodge", "Space 회피"]]:
+		for q in [["move", "WASD 이동"], ["attack", "왼쪽 클릭 공격"], ["block", "오른쪽 클릭 방어"], ["parry", "F 패링 (왼팔의 방패로 쳐낸다)"], ["dodge", "Space 회피"]]:
 			if q[0] == "dodge" and not f.can_roll():
 				continue
 			var done: bool = m.tried.has(q[0])
@@ -1222,6 +1339,13 @@ func _boss_hud(sz: Vector2, f: Fight) -> void:
 		_str(Vector2(sz.x * 0.5, b.y + 16), "%d / %d" % [maxi(0, u.hp), u.max_hp], 17, Color.WHITE, f_bold, true)
 		if not u.alive():
 			continue
+		for i in Fight.POSTURE:                # 자세: 패링할 때마다 하나씩 금이 간다
+			var q := Vector2(sz.x * 0.5 + (i - (Fight.POSTURE - 1) * 0.5) * 30.0, 112)
+			var on: bool = i < u.posture or f.riposte != null
+			overlay.draw_colored_polygon(PackedVector2Array([q + Vector2(0, -8), q + Vector2(11, 0), q + Vector2(0, 8), q + Vector2(-11, 0)]), Color(1, 0.75, 0.25) if on else Color(0, 0, 0, 0.6))
+			overlay.draw_polyline(PackedVector2Array([q + Vector2(0, -8), q + Vector2(11, 0), q + Vector2(0, 8), q + Vector2(-11, 0), q + Vector2(0, -8)]), Color(1, 0.8, 0.4, 0.9), 1.5, true)
+		if f.riposte != null:
+			_str(sz * 0.5 + Vector2(0, 84), "왼쪽 클릭: 치명 일격" if f.target_at(f.face) != null else "다가가서 치명 일격", 20, Color(1, 0.8, 0.35), f_bold, true)
 		_marks(b + Vector2(w + 12, 17), u, f, 18)
 		var gap := maxf(0.0, u.pos.distance_to(f.pos) - u.def.radius)
 		_str(Vector2(sz.x * 0.5, 96), "%.1f보" % gap + ("  닿는다" if gap <= Fight.REACH else ""), 17, GOLD if gap <= Fight.REACH else DIM, f_bold, true)

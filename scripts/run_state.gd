@@ -326,10 +326,11 @@ func begin_fight() -> bool:
 	return false
 
 
-# 전투가 끝났다. 한 전투에 한 번만 먹힌다
-func finish_fight(won: bool, hp_left: int, killer := "") -> bool:
+# 전투가 끝났다. 한 전투에 한 번만 먹힌다. spent = 전투 중에 쓴 조각 (튕기기)
+func finish_fight(won: bool, hp_left: int, killer := "", spent := 0) -> bool:
 	if not phase in ["fight", "boss"]:
 		return false
+	shards = maxi(0, shards - spent)
 	hp = clampi(hp_left, 0, max_hp())
 	if not won or hp <= 0:
 		hp = 0

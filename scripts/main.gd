@@ -9,6 +9,7 @@ const TABLE_PITCH := -19.0
 const FIGHT_POS := Vector3(0.0, 1.78, 0.50)
 const FIGHT_PITCH := -51.0
 const EYE := 1.62                          # 병사의 눈높이
+const FLICK_DROP := 0.24                    # 튕기기: 손가락이 내려오는 동안 전투가 멈추는 시간
 const DOOR_IN_Z := 6.0                     # 문(z 6.6~7.0)을 지나 이보다 안쪽이면 괴물의 방에 들어온 것
 
 # 깨어나 앉아서 둘러보기. 문을 등지고 앉는다: [좌우 각도(왼쪽 +), 위아래 각도, 돌리는 초, 머무는 초]
@@ -40,6 +41,7 @@ const LINES := {
 	"boss_win": ["거기서 보니 내가 어떻더냐?", "그 자리, 어울리던데.", "내려다보던 놈이 올려다보니 어때."],
 	"dead": ["약한 놈이라고 했잖아.", "꺼졌군. 다음 놈을 줄까?", "손가락 두 개면 치울 수 있어."],
 	"final": ["계약은 끝났다. 문은 열려 있어."],
+	"flick": ["도와줄까? 첫 번째는 그냥 해주지."],
 	"shop": ["피로 살래, 조각으로 살래?", "천천히 골라. 나는 시간이 많아."],
 }
 
@@ -53,7 +55,7 @@ var hud: Hud
 var sfx
 var opt := {"mouse": 1.0, "bright": 1.0, "master": 1.0, "sfx": 1.0, "music": 0.8, "shake": true, "bob": true, "subtitle": true, "fullscreen": false, "res": "1280x720"}
 const RESOLUTIONS := ["1280x720", "1600x900", "1920x1080", "2560x1440"]
-var meta := {"intro_seen": false, "enemies": {}, "items": {}, "lines": [], "runs": 0, "wins": 0, "duos": {}}
+var meta := {"intro_seen": false, "enemies": {}, "items": {}, "lines": [], "runs": 0, "wins": 0, "duos": {}, "flick_told": false}
 var speed := 1
 var acc := 0.0
 var t := 0.0
@@ -71,6 +73,11 @@ var skipping := false
 var skippable := false
 var tweens: Array = []
 var busy := false
+
+# 튕기기
+var mouse_at := Vector2(-999, -999)
+var flick_u: Fight.Unit = null             # 손가락이 내려오는 중인 적
+var flick_t := 0.0
 
 # 시점
 var look := Vector2.ZERO                   # 탁자에서 둘러보기 (도)
@@ -93,9 +100,12 @@ var door_jolt := 0.0                       # 문이 닫힐 때 시점이 흔들�
 var vm: Node3D                             # 투구 안에서 보이는 두 손
 var vm_r: Node3D
 var vm_l: Node3D
-var press := {"attack": false, "dodge": false}
+var press := {"attack": false, "dodge": false, "parry": false}
 var bob := 0.0
 var strike_a := 0.0
+var thrust_a := 0.0                         # 치명 일격: 깊이 찌른 정도
+var swat_a := 0.0                           # 쳐낸 순간 왼팔이 받는 충격
+var freeze := 0.0                           # 쳐낸 순간 멎는 시간 (판정에는 영향이 없다)
 var fall_a := 0.0
 
 
@@ -911,6 +921,8 @@ func _start_fight() -> void:
 	end_scene()
 	fight = Fight.new()
 	fight.setup(run.combat_stats(), run.encounter(), run.fight_seed(), run.tactic)
+	fight.purse = run.shards
+	flick_u = null
 	ai = AutoAI.new()
 	ai.setup(fight)
 	acc = 0.0
@@ -927,13 +939,51 @@ func _start_fight() -> void:
 
 
 func _step_fight(delta: float) -> void:
-	acc = minf(acc + delta * speed, 0.25)
+	if flick_u != null:                        # 손가락이 내려오는 동안 전투는 멈춰 있다
+		flick_t -= delta
+		if flick_t > 0.0:
+			return
+		fight.flick(flick_u)
+		flick_u = null
+		hud.refresh()
+	var k := speed * fight.pace()              # 강한 공격을 준비하는 동안은 느리게
+	acc = minf(acc + delta * k, 0.25)
 	while acc >= Fight.DT and fight.result == 0:
 		acc -= Fight.DT
 		fight.step(ai.think())
-	board.update(delta * speed)
+	board.update(delta * k)
 	if fight.result != 0 and not busy:
 		_end_fight()
+
+
+# 마우스 아래의 적. 발끝에서 머리까지의 선에 가까운 것을 고른다
+func flick_hover() -> Fight.Unit:
+	if mode != "fight" or fight == null or fight.result != 0 or dragging:
+		return null
+	var best: Fight.Unit = null
+	var bv := 1.0
+	for u in fight.units:
+		if not fight.flickable(u) or stage.cam.is_position_behind(Stage.at(u.pos)):
+			continue
+		var a := stage.cam.unproject_position(Stage.at(u.pos))
+		var b := stage.cam.unproject_position(Stage.at(u.pos, 1.9 * u.def.size))
+		var d := mouse_at.distance_to(Geometry2D.get_closest_point_to_segment(mouse_at, a, b)) / maxf(26.0, a.distance_to(b) * 0.45)
+		if d < bv:
+			bv = d
+			best = u
+	return best
+
+
+func _flick_click() -> void:
+	var u := flick_hover()
+	if u == null or flick_u != null:
+		return
+	if not fight.can_flick(u):
+		sfx.play("lock")
+		return
+	flick_u = u
+	flick_t = FLICK_DROP
+	board.finger_down(u)
 
 
 func _end_fight() -> void:
@@ -949,7 +999,7 @@ func _end_fight() -> void:
 	await wait(1.6)
 	if not alive(id): return
 	var full := run.max_hp()
-	run.finish_fight(won, f.hp, _killer(f))
+	run.finish_fight(won, f.hp, _killer(f), f.flick_spent)
 	if not won:
 		_dead(id)
 		return
@@ -1064,7 +1114,7 @@ func _leave_helmet() -> void:
 	stage.cam.near = 0.03
 	stage.me.head = false
 	fall_a = 0.0
-	press = {"attack": false, "dodge": false}
+	press = {"attack": false, "dodge": false, "parry": false}
 
 
 func _possess() -> void:
@@ -1161,7 +1211,7 @@ func _intent() -> Dictionary:
 	mv = test_move if test_move != Vector2.ZERO else mv.limit_length(1.0)
 	var w := mv.rotated(-yaw)
 	var face := Vector2(-sin(yaw), -cos(yaw))
-	var it := {"move": w, "face": face, "attack": press["attack"], "block": Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or test_block, "dodge": Vector2.ZERO}
+	var it := {"move": w, "face": face, "attack": press["attack"], "block": Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or test_block, "parry": press["parry"], "dodge": Vector2.ZERO}
 	if press["dodge"]:
 		it["dodge"] = w if w.length() > 0.1 else -face
 	return it
@@ -1173,26 +1223,49 @@ var test_block := false
 
 
 func _step_boss(delta: float) -> void:
-	acc = minf(acc + delta, 0.1)
+	freeze = maxf(0.0, freeze - delta)
+	acc = minf(acc + delta * (0.08 if freeze > 0.0 else 1.0), 0.1)
 	while acc >= Fight.DT and fight.result == 0:
 		acc -= Fight.DT
 		var it := _intent()
-		press = {"attack": false, "dodge": false}
+		press = {"attack": false, "dodge": false, "parry": false}
 		if mode == "practice":
 			if it["move"].length() > 0.1: tried["move"] = true
 			if it["attack"]: tried["attack"] = true
 			if it["block"]: tried["block"] = true
+			if it["parry"]: tried["parry"] = true
 			if it["dodge"] != Vector2.ZERO: tried["dodge"] = true
 		fight.step(it)
 	board.update(delta)
 	_helmet_view(delta)
 	if mode == "practice":
-		if tried.size() >= (4 if fight.can_roll() else 3) and not busy:
+		if tried.size() >= (5 if fight.can_roll() else 4) and not busy:
 			tried["go"] = tried.get("go", 0.0) + delta
 			if tried["go"] > 0.8:
 				_start_boss()
 	elif fight.result != 0 and not busy:
 		_end_boss()
+
+
+# 왼팔 패링: 방패를 몸 안쪽(오른쪽)으로 감았다가, 손등으로 후려치듯 왼쪽 바깥 위로 뿌리고, 천천히 거둔다
+const SWAT_KEYS := [                       # 시간, 자리, 회전
+	[0.00, Vector3(-0.52, -0.42, -0.42), Vector3(0.25, PI - 0.45, -0.15)],
+	[0.10, Vector3(0.10, -0.20, -0.46), Vector3(0.12, PI + 0.55, 0.45)],
+	[0.17, Vector3(-0.18, -0.03, -0.60), Vector3(0.02, PI - 0.05, 0.05)],
+	[0.26, Vector3(-0.56, 0.06, -0.50), Vector3(-0.12, PI - 1.05, -0.55)],
+	[0.42, Vector3(-0.62, 0.02, -0.46), Vector3(-0.08, PI - 1.15, -0.60)],
+	[0.72, Vector3(-0.52, -0.42, -0.42), Vector3(0.25, PI - 0.45, -0.15)],
+]
+
+
+func swat_pose(at: float) -> Array:
+	for i in range(1, SWAT_KEYS.size()):
+		var a: Array = SWAT_KEYS[i - 1]
+		var b: Array = SWAT_KEYS[i]
+		if at <= b[0]:
+			var k := smoothstep(a[0], b[0], at)
+			return [(a[1] as Vector3).lerp(b[1], k), (a[2] as Vector3).lerp(b[2], k)]
+	return [SWAT_KEYS[-1][1], SWAT_KEYS[-1][2]]
 
 
 func _helmet_view(delta: float) -> void:
@@ -1232,6 +1305,20 @@ func _helmet_view(delta: float) -> void:
 		rr = Vector3(0.05, PI + 1.0, -0.4).lerp(rr, 1.0 - strike_a)
 	var lp := Vector3(-0.52, -0.42, -0.42)
 	var lr := Vector3(0.25, PI - 0.45, -0.15)
+	if thrust_a > 0.0:                         # 치명 일격: 칼을 곧게 찔러 넣고, 잠깐 버틴 뒤 뽑는다
+		thrust_a = maxf(0.0, thrust_a - delta * 1.5)
+		var th := smoothstep(0.0, 0.45, thrust_a)
+		rp = rp.lerp(Vector3(0.10, -0.20, -0.62), th)
+		rr = Vector3(lerpf(rr.x, -0.04, th), lerpf(rr.y, PI + 0.12, th), lerpf(rr.z, 0.0, th))
+		c.position += Basis(Vector3.UP, yaw) * Vector3(0, 0, -0.35 * Stage.U * th)
+	if f.swat >= 0.0:
+		var sw := swat_pose(f.swat)
+		lp = sw[0]
+		lr = sw[1]
+		rp += Vector3(0.10, -0.06, 0.12)
+	swat_a = move_toward(swat_a, 0.0, delta * 5.0)
+	lp += Vector3(0.05, -0.03, 0.10) * swat_a
+	lr += Vector3(0.0, 0.25, 0.2) * swat_a
 	if f.blocking:
 		lp = Vector3(-0.17, -0.02, -0.50)
 		lr = Vector3(0.06, PI - 0.1, 0.0)
@@ -1239,8 +1326,9 @@ func _helmet_view(delta: float) -> void:
 	var k1 := 1.0 - exp(-delta * 26.0)
 	vm_r.position = vm_r.position.lerp(rp + sway, k1)
 	vm_r.rotation = vm_r.rotation.lerp(rr, k1)
-	vm_l.position = vm_l.position.lerp(lp + sway * 0.8, k1)
-	vm_l.rotation = vm_l.rotation.lerp(lr, k1)
+	var k2 := 1.0 - exp(-delta * 45.0) if f.swat >= 0.0 else k1      # 휘두르는 팔은 늘어지지 않는다
+	vm_l.position = vm_l.position.lerp(lp + sway * 0.8, k2)
+	vm_l.rotation = vm_l.rotation.lerp(lr, k2)
 
 
 func _end_boss() -> void:
@@ -1406,6 +1494,17 @@ func _on_event(k: String, d: Dictionary) -> void:
 			strike_a = 1.0
 		"swing":
 			strike_a = 0.0
+		"swatted":
+			swat_a = 1.0
+			freeze = 0.12
+		"riposte":
+			thrust_a = 1.0
+			freeze = 0.16
+		"wind":
+			if mode == "fight" and not meta["flick_told"]:      # 첫 일반전에서 적이 처음 공격을 준비할 때 한 번만
+				meta["flick_told"] = true
+				say("flick", 5.0)
+				_save_meta()
 		"half":
 			if mode == "boss":
 				stage.feel("anger" if run.act == 3 else "joy", 5)
@@ -1483,6 +1582,8 @@ func skip() -> void:
 
 
 func _input(e: InputEvent) -> void:
+	if e is InputEventMouse:
+		mouse_at = e.position
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_ESCAPE:
@@ -1511,6 +1612,8 @@ func _input(e: InputEvent) -> void:
 		elif e is InputEventKey and e.pressed and not e.echo:
 			if e.physical_keycode == KEY_SPACE:
 				press["dodge"] = true
+			elif e.physical_keycode == KEY_F:
+				press["parry"] = true
 			elif e.keycode in [KEY_ENTER, KEY_KP_ENTER] and mode == "practice" and not busy:
 				_start_boss()
 
@@ -1521,6 +1624,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_RIGHT:
 			dragging = e.pressed
+		elif e.pressed and e.button_index == MOUSE_BUTTON_LEFT and mode == "fight":
+			_flick_click()
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP:
 			zoom_to = minf(1.0, zoom_to + 0.25)
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN:

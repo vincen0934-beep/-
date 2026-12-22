@@ -47,6 +47,24 @@ const MAX_WIND := 2                        # 동시에 공격을 준비하는 �
 const WHIRL_EVERY := 7                     # 칼바람: 몇 타마다 몸을 돌려 휩쓰는가
 const WHIRL_RAD := 3.0
 const CLEAVE_ANG := 100.0
+# 패링 (투구 안 보스전): 왼팔의 방패를 휘둘러 쳐낸다. 빗나가면 되돌아올 때까지 무방비다
+const SWAT_UP := 0.10                      # 팔을 당기는 시간. 아직 쳐내지 못한다
+const SWAT_ON := 0.24                      # 쳐낼 수 있는 시간
+const SWAT_ALL := 0.72                     # 팔이 제자리로 돌아올 때까지
+const POSTURE := 2                         # 보스를 이만큼 패링하면 자세가 무너진다
+const BROKEN_TIME := 3.2                   # 무너져 있는 시간
+const RIPOSTE_MUL := 3.0                   # 치명 일격: 무너진 적에게 넣는 첫 공격
+const JAB_EVERY := 1.6                     # 평타: 붙은 적이 이 간격으로 짧게 친다 (바닥 예고 없음, 방패로 막힌다)
+const JAB_GAP := 1.5                       # 여럿이 붙어도 평타는 번갈아 친다: 누가 친 뒤 다음 평타까지
+const JAB_WIND := 0.25                     # 팔을 들고 나서 맞을 때까지
+const JAB_REACH := 1.15                    # 몸과 몸 사이가 이보다 가까울 때
+const FLICK_MAX := 2                       # 악마의 손가락(튕기기): 일반전 한 번에 쓸 수 있는 횟수
+const FLICK_FREE := 1                      # 그중 공짜인 횟수
+const FLICK_COST := 5                      # 그다음부터 드는 영혼 조각 (전투가 끝날 때 RunState 가 뺀다)
+const FLICK_STUN := 0.5
+const FLICK_PUSH := 2.2                    # 병사 반대쪽으로 밀려나는 거리
+const FLICK_SLOW := 0.4                    # 강한 공격을 준비하는 동안의 전투 속도 (튕길 수 있을 때만)
+const STRONG_DMG := 10                     # 강한 공격 = 방어 불가이거나 기본 피해가 이만큼 이상
 
 
 class Unit:
@@ -78,7 +96,10 @@ class Unit:
 	var phase := 1                         # 보스 페이지
 	var link: Unit = null                  # 보스의 다른 부분: 맞으면 본체 체력이 준다
 	var hits := 0                          # 되받아치기용
+	var posture := 0                       # 패링당한 횟수. POSTURE 가 되면 무너진다
 	var forced := ""                       # 다음에 반드시 쓸 공격
+	var jab_cd := 0.8                      # 다음 평타까지
+	var jab_t := -1.0                      # 평타를 휘두르는 중. 음수면 아님
 	var hidden := false                    # 뛰어올라 때릴 수 없음
 	var side := 1.0
 	var fast := 0.0                        # 서기의 재촉: 공격 준비와 간격이 짧아지는 남은 시간
@@ -162,6 +183,9 @@ var events: Array = []                     # 화면과 소리가 가져가는 �
 var next_id := 1
 var boss_fight := false
 var foe_dmg := 1.0
+var purse := 0                             # 이 전투에서 쓸 수 있는 영혼 조각 (main 이 넣는다)
+var flicks := 0                            # 튕긴 횟수
+var flick_spent := 0                       # 전투가 끝나면 낼 영혼 조각
 var practice := false                      # 보스 등장 전 시험 시간: 적이 없어도 끝나지 않는다
 
 # ---- 병사
@@ -199,6 +223,11 @@ var inv := 0.0
 var blocking := false
 var block_t := 0.0
 var parry_ok := true
+var swat := -1.0                           # 패링을 휘두른 뒤 지난 시간. 음수면 아님
+var swat_hit := false                      # 쳐냈다: 바로 공격으로 이어갈 수 있다
+var buf_swat := 0.0
+var riposte: Unit = null                   # 자세가 무너져 치명 일격을 기다리는 적
+var jab_gap := 0.0
 var lower_t := 9.0                         # 방패를 내린 뒤 지난 시간
 var moving := Vector2.ZERO
 var slow_t := 0.0
@@ -210,7 +239,7 @@ var cds := {}                              # 효과별 재사용 대기
 var hunger_t := 0.0
 var shade_t := 0.0                         # 그림자 망토: 구른 뒤 빨라지는 시간
 var backstab_t := 0.0                      # 그림자 단도: 구른 뒤 다음 한 방
-var stats := {"taken": {}, "blocked": 0, "bleed": 0, "reflect": 0, "bell": 0, "heal": 0, "dodged": 0, "dealt": 0, "parry": 0, "hunger": 0, "poison": 0, "stun": 0, "echo": 0, "burst": 0, "burn": 0, "bolt": 0, "warded": 0, "cleave": 0, "wave": 0}
+var stats := {"taken": {}, "blocked": 0, "bleed": 0, "reflect": 0, "bell": 0, "heal": 0, "dodged": 0, "dealt": 0, "parry": 0, "swat": 0, "riposte": 0, "hunger": 0, "poison": 0, "stun": 0, "echo": 0, "burst": 0, "burn": 0, "bolt": 0, "warded": 0, "cleave": 0, "wave": 0}
 
 
 # st: RunState.combat_stats()
@@ -322,6 +351,58 @@ func step(it: Dictionary) -> void:
 		ev("win")
 
 
+# ================================================================ 악마의 손가락: 튕기기 (일반전만)
+## 난수를 쓰지 않는다. 한 번도 튕기지 않으면 전투는 이 기능이 없을 때와 똑같이 흘러간다
+func flick_left() -> int:
+	return maxi(0, FLICK_MAX - flicks)
+
+
+func flick_cost() -> int:
+	return 0 if flicks < FLICK_FREE else FLICK_COST
+
+
+func flick_ready() -> bool:                    # 횟수와 조각이 남아 있는가
+	return not boss_fight and not practice and result == 0 and flick_left() > 0 and purse - flick_spent >= flick_cost()
+
+
+func flickable(u: Unit) -> bool:               # 튕길 수 있는 대상인가
+	return not boss_fight and u != null and u.touchable() and not u.def.fixed and not u.def.boss
+
+
+func can_flick(u: Unit) -> bool:
+	return flick_ready() and flickable(u)
+
+
+func flick(u: Unit) -> bool:
+	if not can_flick(u):
+		return false
+	flick_spent += flick_cost()
+	flicks += 1
+	var from := u.pos
+	var d := u.pos - pos
+	var dir := d.normalized() if d.length() > 0.01 else face
+	u.pos = (u.pos + dir * FLICK_PUSH).clamp(-HALF + Vector2.ONE * u.def.radius, HALF - Vector2.ONE * u.def.radius)
+	u.pos.y = minf(u.pos.y, u.def.reach_max)
+	var cut := u.state == "wind"
+	_cancel(u)
+	u.stun = maxf(u.stun, FLICK_STUN)
+	if u.state != "open" or u.st < FLICK_STUN:
+		_open(u, FLICK_STUN)
+	ev("flick", {"u": u.id, "from": from, "pos": u.pos, "dir": dir, "cut": cut})
+	return true
+
+
+static func strong(a: Dictionary) -> bool:
+	return a.get("unblock", false) or int(a.get("dmg", 0)) >= STRONG_DMG
+
+
+## 화면이 전투를 흘려보내는 빠르기. 걸음 수만 달라지고 판정은 그대로다
+func pace() -> float:
+	if flick_ready() and units.any(func(u): return u.state == "wind" and strong(u.atk) and flickable(u)):
+		return FLICK_SLOW
+	return 1.0
+
+
 # ================================================================ 병사
 func tac(k: String, base = 1.0):
 	return TAC[tactic][k] if TAC.has(tactic) else base
@@ -381,7 +462,11 @@ func _step_hero(it: Dictionary) -> void:
 	revenge_t = maxf(0.0, revenge_t - DT)
 	counter_t = maxf(0.0, counter_t - DT)
 	lower_t += DT
+	jab_gap = maxf(0.0, jab_gap - DT)
 	buf_atk = BUFFER if it.get("attack", false) else maxf(0.0, buf_atk - DT)
+	buf_swat = BUFFER if it.get("parry", false) else maxf(0.0, buf_swat - DT)
+	if riposte != null and (not riposte.alive() or riposte.state != "open"):
+		riposte = null
 	var dd: Vector2 = it.get("dodge", Vector2.ZERO)
 	if dd != Vector2.ZERO:
 		buf_dodge = BUFFER
@@ -395,6 +480,7 @@ func _step_hero(it: Dictionary) -> void:
 	if buf_dodge > 0.0 and dodge_cd <= 0.0 and dodge_t <= 0.0 and can_roll():
 		buf_dodge = 0.0
 		swing = -1.0
+		swat = -1.0
 		_lower()
 		dodge_t = DODGE_TIME
 		dodge_cd = dodge_max_now()
@@ -421,8 +507,19 @@ func _step_hero(it: Dictionary) -> void:
 		swing -= DT
 		if swing < 0.0:
 			_strike()
+	# --- 패링
+	if swat >= 0.0:
+		swat += DT
+		if swat >= SWAT_ALL or swat_hit and buf_atk > 0.0 and atk_cd <= 0.0:
+			swat = -1.0
+	if buf_swat > 0.0 and swat < 0.0 and swing < 0.0:
+		buf_swat = 0.0
+		swat = 0.0
+		swat_hit = false
+		_lower()
+		ev("swat")
 	# --- 방어
-	var want: bool = it.get("block", false) and swing < 0.0
+	var want: bool = it.get("block", false) and swing < 0.0 and swat < 0.0
 	if want and not blocking:
 		blocking = true
 		block_t = 0.0
@@ -433,7 +530,7 @@ func _step_hero(it: Dictionary) -> void:
 	if blocking:
 		block_t += DT
 	# --- 공격
-	if buf_atk > 0.0 and atk_cd <= 0.0 and swing < 0.0 and not blocking:
+	if buf_atk > 0.0 and atk_cd <= 0.0 and swing < 0.0 and swat < 0.0 and not blocking:
 		buf_atk = 0.0
 		swing = SWING
 		atk_cd = interval_now()
@@ -441,7 +538,7 @@ func _step_hero(it: Dictionary) -> void:
 	# --- 이동
 	var mv: Vector2 = it.get("move", Vector2.ZERO)
 	mv = mv.limit_length(1.0)
-	var sp := speed_now() * (0.45 if blocking else (0.55 if swing >= 0.0 else 1.0))
+	var sp := speed_now() * (0.45 if blocking or swat >= 0.0 else (0.55 if swing >= 0.0 else 1.0))
 	moving = mv * sp
 	_move(moving * DT)
 
@@ -534,6 +631,9 @@ func _strike() -> void:
 		m += float(x["shatter"])
 	if u.state == "open":
 		m += float(x["open_dmg"])
+	var fatal := riposte != null and main_of(riposte) == body
+	if fatal:                                  # 치명 일격
+		m *= RIPOSTE_MUL
 	if king:
 		m *= float(has["king"]["atk"])
 	var d := maxi(1, roundi(a * m * tac("atk")))
@@ -549,6 +649,13 @@ func _strike() -> void:
 	if u.def.special == "shield" and u.state != "open" and u.stun <= 0.0:
 		d = maxi(1, roundi(d * 0.5))           # 문짝 뒤에 숨어 있다. 헛친 뒤에 드러난다
 		ev("guarded", {"u": u.id, "pos": u.pos})
+	if fatal:
+		for e in [riposte, body]:                # 맞고 나서도 잠깐 더 비틀거린다
+			e.st = minf(e.st, 1.6)
+		riposte = null
+		inv = maxf(inv, 0.5)
+		stats["riposte"] += 1
+		ev("riposte", {"u": u.id, "pos": u.pos})
 	var bleeding := body.bleed > 0
 	var behead := cr and not u.def.boss and not u.def.fixed and u.hp <= u.max_hp * float(x["exec_kill"])
 	var dealt := _damage(u, u.hp if behead else d, "direct")
@@ -910,21 +1017,18 @@ func hurt(raw: int, u: Unit, name: String, from: Vector2, unblock: bool, melee: 
 		raw = maxi(1, int(raw * POISON_CUT))
 	if u != null and x["burn_weak"] > 0.0 and main_of(u).burn > 0:
 		raw = maxi(1, int(raw * (1.0 - float(x["burn_weak"]))))
+	if swat >= SWAT_UP and swat <= SWAT_UP + SWAT_ON and front and not unblock:
+		swat_hit = true
+		stats["swat"] += 1
+		_turned(raw, u, melee)
+		if melee and u != null and u.alive() and u.def.boss:
+			_unbalance(u)
+		ev("swatted", {"from": from, "broke": riposte != null and riposte == u})
+		return "parry"
 	if blocking and front and not unblock:
 		if block_t <= PARRY and parry_ok:
-			stats["blocked"] += raw
-			stats["parry"] += 1
-			counter_t = 1.5
-			atk_cd = 0.0                        # 바로 반격할 수 있다
-			if tactic == "guard":
-				stun_ready = true               # 되받아친 첫 공격이 적을 기절시킨다
 			ev("parry", {"from": from})
-			if has.has("thorn") and u != null and u.alive():
-				var td := _damage(u, int(has["thorn"]["dmg"]), "reflect")
-				ev("reflect", {"u": u.id, "dmg": td, "pos": u.pos})
-			if has.has("penitent"):
-				heal(int(has["penitent"]["heal"]))
-			_on_block(u, melee)
+			_turned(raw, u, melee)
 			return "parry"
 		var cut := maxi(1, roundi(raw * (1.0 - BLOCK_CUT)) - armor_now())
 		stats["blocked"] += raw - cut
@@ -939,6 +1043,39 @@ func hurt(raw: int, u: Unit, name: String, from: Vector2, unblock: bool, melee: 
 		return "void"
 	turns = 0                                  # 왕의 무게: 맞으면 처음부터 다시 센다
 	return "hit"
+
+
+# 피해 없이 튕겨냈다 (직전에 막기와 패링이 함께 쓴다)
+func _turned(raw: int, u: Unit, melee: bool) -> void:
+	stats["blocked"] += raw
+	stats["parry"] += 1
+	counter_t = 1.5
+	atk_cd = 0.0                               # 바로 반격할 수 있다
+	if tactic == "guard":
+		stun_ready = true                      # 되받아친 첫 공격이 적을 기절시킨다
+	if has.has("thorn") and u != null and u.alive():
+		var td := _damage(u, int(has["thorn"]["dmg"]), "reflect")
+		ev("reflect", {"u": u.id, "dmg": td, "pos": u.pos})
+	if has.has("penitent"):
+		heal(int(has["penitent"]["heal"]))
+	_on_block(u, melee)
+
+
+# 패링이 쌓이면 보스의 자세가 무너지고, 다음 한 방이 치명 일격이 된다
+func _unbalance(u: Unit) -> void:
+	var body := main_of(u)
+	body.posture += 1
+	if body.posture < POSTURE:
+		ev("posture", {"u": u.id, "n": body.posture})
+		return
+	body.posture = 0
+	for e in [u, body]:
+		if e.def.fixed or not e.alive():
+			continue
+		_cancel(e)
+		_open(e, BROKEN_TIME)
+	riposte = u
+	ev("broken", {"u": u.id, "pos": u.pos})
 
 
 # 적의 공격 하나를 맞지 않고 넘겼다
@@ -1038,6 +1175,9 @@ func _step_unit(u: Unit) -> void:
 	u.chill_cd = maxf(0.0, u.chill_cd - DT)
 	if u.def.fixed:
 		return
+	u.jab_cd = maxf(0.0, u.jab_cd - DT)
+	if u.state != "idle":                      # 준비 공격을 시작했거나 기절하면 평타는 끊긴다
+		u.jab_t = -1.0
 	match u.state:
 		"enter":
 			if u.st <= 0.0:
@@ -1046,6 +1186,7 @@ func _step_unit(u: Unit) -> void:
 		"idle":
 			u.cd -= DT
 			_think(u)
+			_jab(u)
 		"wind":
 			if u.atk.get("track_now", 0.0) > 0.0:
 				u.atk["track_now"] -= DT
@@ -1129,6 +1270,29 @@ func _think(u: Unit) -> void:
 			if s.length() < m and s.length() > 0.01:
 				v += s.normalized() * (m - s.length()) * 1.6
 	u.pos += v.limit_length(1.0) * u.def.speed * DT
+
+
+## 평타: 예고가 있는 공격 사이사이, 붙어 있으면 약하게 친다
+func _jab(u: Unit) -> void:
+	if u.def.jab <= 0 or u.def.boss or u.state != "idle":
+		return
+	var gap := u.pos.distance_to(pos) - u.def.radius - HERO_R
+	if u.jab_t < 0.0:
+		if u.jab_cd <= 0.0 and jab_gap <= 0.0 and gap <= JAB_REACH:
+			jab_gap = JAB_GAP
+			u.jab_t = JAB_WIND
+			u.jab_cd = JAB_EVERY
+		return
+	u.jab_t -= DT
+	if u.jab_t >= 0.0:
+		return
+	u.jab_t = -1.0
+	ev("jab", {"u": u.id})
+	if gap > JAB_REACH + 0.3 or inv > 0.0:     # 물러났거나 구르는 중이면 빗나간다. 회피 성공으로 치지는 않는다
+		return
+	var n := turns                             # 왕의 무게는 예고가 있는 공격만 센다
+	hurt(maxi(1, roundi(u.def.jab * foe_dmg)), u, u.name, u.pos, false, true)
+	turns = n
 
 
 func _pick(u: Unit, dist: float) -> Dictionary:
@@ -1427,7 +1591,7 @@ func _resolve(t: Tele) -> void:
 		return
 	if t.last and r != "hit":
 		_survived()
-	if not t.last or not u.alive():
+	if not t.last or not u.alive() or riposte == u:      # 자세가 무너졌으면 빈틈을 줄이지 않는다
 		return
 	if a["shape"] == "cage":
 		for w in walls.duplicate():
@@ -1554,6 +1718,8 @@ func summary() -> Array:
 			out.append([stats[p[0]], p[1] % stats[p[0]]])
 	if stats["dodged"] > 0:
 		out.append([stats["dodged"] * 3, "공격을 회피한 횟수 %d" % stats["dodged"]])
+	if stats["swat"] > 0:
+		out.append([stats["swat"] * 8, "패링 %d번, 치명 일격 %d번" % [stats["swat"], stats["riposte"]]])
 	if out.is_empty():
 		out.append([0, "상처 하나 없이 이겼다"])
 	out.sort_custom(func(a, b): return a[0] > b[0])

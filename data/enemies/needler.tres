@@ -11,6 +11,7 @@ max_hp = 26
 speed = 1.9
 keep = 5.5
 ranged = true
+jab = 1
 behavior = "머리의 바늘을 뽑아 부채처럼 뿌린다. 가까이 붙으면 여러 개를 한꺼번에 맞는다."
 danger = "바늘 부채: 1.2초 뒤 다섯 갈래로 날아와 하나마다 피해 {spray}"
 attacks = Array[Dictionary]([{

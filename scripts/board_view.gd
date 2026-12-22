@@ -34,6 +34,9 @@ var hand_tip := Vector3.ZERO
 var texts: Array = []
 var font: Font
 var scars := 0
+var finger_t := -1.0                       # 튕긴 뒤 악마의 손이 머무는 시간. 음수면 손이 와 있지 않다
+
+const FINGER_STAY := 0.4
 
 signal said(k: String, d: Dictionary)      # 사건을 main 에 알린다
 
@@ -82,6 +85,7 @@ func clear() -> void:
 	texts = []
 	struck = {}
 	fight = null
+	finger_t = -1.0
 	stage.devil.release()
 	stage.devil.hold_l = null
 	stage.devil.reach = 0.0
@@ -178,6 +182,7 @@ func update(delta: float) -> void:
 	if not fp:
 		_hero_pose(delta)
 	_units(delta)
+	_finger(delta)
 	_teles()
 	_bolts()
 	_ropes()
@@ -354,6 +359,9 @@ func _units(delta: float) -> void:
 				want = Figure.open_pose(t)
 			_:
 				g.position.y = Stage.FLOOR
+		if u.jab_t >= 0.0:                     # 평타: 짧게 팔을 든다
+			want = Figure.wind_pose(_jab_cue(u), 1.0)
+			sp = 20.0
 		if struck.has(u.id):
 			struck[u.id]["t"] -= delta
 			if struck[u.id]["t"] > 0.0:
@@ -363,6 +371,30 @@ func _units(delta: float) -> void:
 				struck.erase(u.id)
 		g.hurt_a = clampf(1.0 - u.hp / (u.max_hp * 0.4), 0.0, 0.7)
 		g.pose(delta, want, sp)
+
+
+# 평타의 몸짓: 그 적이 가까이서 쓰는 공격과 같은 팔을 쓴다
+func _jab_cue(u: Fight.Unit) -> String:
+	var c: String = u.def.attacks[-1].get("cue", "claw") if not u.def.attacks.is_empty() else "claw"
+	return c if c in ["thrust", "claw", "sweep"] else "sweep"
+
+
+# 튕기기: 악마의 오른손이 적 앞으로 내려와 검지를 엄지에 건다. 튕기는 것은 "flick" 사건에서
+func finger_down(u: Fight.Unit) -> void:
+	var d := stage.devil
+	finger_t = 9.0
+	d.hold_at(Stage.at(u.pos - Vector2(0, 1.7), 1.5 * u.def.size), "cocked", 0.035, true)
+	sfx.play("swing", 2.0, 0.6)
+
+
+func _finger(delta: float) -> void:
+	if finger_t < 0.0:
+		return
+	var d := stage.devil
+	finger_t -= delta
+	if finger_t < 0.0:
+		d.release()
+		d.reach = 0.0
 
 
 # 3막: 실제 악마의 오른손을 판정 자리로 끌어온다
@@ -595,6 +627,28 @@ func _event(e: Dictionary) -> void:
 			sfx.play("clang")
 			shake = maxf(shake, 0.25)
 			burst(fight.pos + fight.face * 0.6, 1.1, Color(1, 0.7, 0.3), 8, true)
+		"swat":
+			sfx.play("swing", 4.0, 0.8)
+		"swatted":                             # 왼팔 패링이 들어갔다
+			sfx.play("parry", 5.0, 0.86)
+			sfx.play("clang", 0.0, 0.7)
+			shake = maxf(shake, 0.7)
+			burst(fight.pos + fight.face * 0.8 + fight.face.orthogonal() * 0.25, 1.35, Color(1, 0.62, 0.22), 44, true, 0.24)
+			if not e["broke"]:
+				text(fight.pos + fight.face * 1.4, "패링", Color(1, 0.92, 0.55), 1.5)
+		"broken":
+			sfx.play("boom", 2.0, 0.6)
+			sfx.play_later("toll", 0.1, 0.0, 0.7)
+			shake = maxf(shake, 0.9)
+			ring(e["pos"], 2.4, Color(1, 0.8, 0.35))
+			text(e["pos"], "자세가 무너졌다", Color(1, 0.8, 0.3), 1.8)
+		"riposte":
+			sfx.play("spike", 3.0, 0.65)
+			sfx.play("flesh", 5.0, 0.7)
+			sfx.play_later("boom", 0.05, 0.0, 0.8)
+			shake = maxf(shake, 1.0)
+			burst(e["pos"], 1.2, Color(0.6, 0.02, 0.01), 40)
+			text(e["pos"] + Vector2(0, 0.5), "치명 일격", Color(1, 0.3, 0.15), 1.8)
 		"parry":
 			sfx.play("parry")
 			shake = maxf(shake, 0.2)
@@ -704,6 +758,20 @@ func _event(e: Dictionary) -> void:
 			sfx.play("clang", -4.0, 0.7)
 			shake = maxf(shake, 0.2)
 			text(e["pos"], "기절", Color(1, 0.95, 0.55), 1.1)
+		"jab":
+			struck[e["u"]] = {"cue": _jab_cue(fight.units.filter(func(u): return u.id == e["u"])[0]), "t": 0.2}
+			sfx.play("swing", -2.0, 1.35)
+		"flick":
+			var d := stage.devil
+			d.hold_at(d.to_world(d.hands["R"]["pos"]), "flick", 0.035)      # 손목은 그대로 두고 손가락만 편다
+			finger_t = FINGER_STAY
+			sfx.play("slam", -6.0, 1.7)
+			sfx.play("tumble", -2.0, 1.3)
+			shake = maxf(shake, 0.3)
+			_flash(e["u"])
+			burst(e["from"], 1.1, Color(1, 0.75, 0.35), 16, true)
+			ring(e["from"], 1.3, Color(1, 0.6, 0.25))
+			text(e["pos"] + Vector2(0, -1.5), "공격 끊음!" if e["cut"] else "튕!", Color(1, 0.8, 0.35), 1.1)
 		"switch":
 			text(fight.pos + Vector2(0, -0.6), {"charge": "돌격!", "guard": "수비!", "hunt": "사냥!"}[e["tac"]], Color(1, 0.85, 0.4), 1.2)
 		"die":
@@ -749,7 +817,7 @@ func _event(e: Dictionary) -> void:
 				if big:
 					shake = maxf(shake, 0.3)
 		"open":
-			if g and fp:
+			if g and fp and fight.riposte == null:
 				text(fight.units.filter(func(u): return u.id == e["u"])[0].pos, "빈틈", Color(1, 0.9, 0.5), 1.4)
 		"half":
 			sfx.say("growl", 0.0, 0.8, true)
@@ -767,10 +835,10 @@ func _flash(id: int) -> void:
 		figs[id].hit_flash()
 
 
-func burst(p: Vector2, h: float, c: Color, n: int, spark := false) -> void:
+func burst(p: Vector2, h: float, c: Color, n: int, spark := false, size := 1.0) -> void:
 	var e := CPUParticles3D.new()
 	var q := BoxMesh.new()
-	q.size = Vector3.ONE * 0.09 * U
+	q.size = Vector3.ONE * 0.09 * U * size
 	var m := Stage.mat(c, 0.8, 0.0, 4.0 if spark else 0.25)
 	q.material = m
 	e.mesh = q

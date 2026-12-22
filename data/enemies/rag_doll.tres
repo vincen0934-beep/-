@@ -11,6 +11,7 @@ size = 0.8
 max_hp = 13
 speed = 3.1
 radius = 0.3
+jab = 1
 behavior = "바늘을 들고 떼로 달려든다. 멈칫하는 틈이 짧다."
 danger = "바늘 돌진: 0.8초 뒤 짧게 뛰어들어 피해 {poke}"
 attacks = Array[Dictionary]([{
