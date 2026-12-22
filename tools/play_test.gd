@@ -172,6 +172,26 @@ func to_first_table() -> void:
 
 
 # ================================================================ 도입
+# 눈을 뜬 뒤 일어나기 전에, 누운 자리에서 오른쪽과 왼쪽을 둘러본다
+func look_around() -> void:
+	var right := 0.0
+	var left := 0.0
+	var moved := 0.0
+	var p0: Vector3 = m.stage.cam.position
+	for i in 1200:
+		if m.stage.me.visible or m.mode == "walk":           # 몸이 보이면 일어나기 시작한 것
+			break
+		if m.hud.fade.color.a < 0.05:
+			if right == 0.0 and left == 0.0:
+				p0 = m.stage.cam.position
+			var x: float = -m.stage.cam.basis.z.x
+			right = maxf(right, x)
+			left = minf(left, x)
+			moved = maxf(moved, m.stage.cam.position.distance_to(p0))
+		await process_frame
+	ok(right > 0.7 and left < -0.7 and moved < 0.01, "일어나기 전에 누운 채 양쪽을 둘러본다", [right, left, moved])
+
+
 func walk_in() -> void:
 	await until(func(): return m.mode == "walk", "걷기 시작", 1200)
 	var z0: float = m.walker.position.z
@@ -205,6 +225,7 @@ func walk_in() -> void:
 func intro() -> void:
 	ok(m.mode == "title" and not m.has_save(), "처음 화면, 저장 없음")
 	await click("새 판")
+	await look_around()
 	await walk_in()
 	await to_first_table()
 	ok(state() == {"hp": 40, "shards": 0, "equip": ["", "", "", "", "", "", "", ""], "store": ["", "", "", ""], "boons": [], "act": 1, "stage": 1, "phase": "prep", "wins": 0, "name": "잿불"}, "문과 의자를 거쳐 첫 전투 준비까지 간다", state())
