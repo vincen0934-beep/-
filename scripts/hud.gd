@@ -10,6 +10,7 @@ const BAD := Color(1.0, 0.42, 0.33)
 const GOOD := Color(0.55, 0.9, 0.55)
 # 제작진 창: [맡은 일, 이름]
 const CREDITS := [
+	["만든 사람", "남준, 창빈"],
 	["엔진", "Godot Engine"],
 	["글꼴", "나눔고딕, 나눔명조 (네이버, SIL Open Font License)"],
 ]
@@ -22,6 +23,7 @@ var root: Control
 var overlay: Control                       # 체력 막대, 조준점 등 직접 그리는 것
 var helmet: ColorRect
 var fade: ColorRect
+var ring: Control                          # 도입을 건너뛰는 고리. 암전 위에도 보인다
 var sub: Label
 var sub_box: PanelContainer
 var sub_t := 0.0
@@ -74,6 +76,11 @@ func setup(main) -> void:
 	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fade)
+	ring = Control.new()
+	ring.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.draw.connect(_draw_ring)
+	add_child(ring)
 	# 자막은 암전 위에도 보인다
 	sub_box = _panel(Color(0.02, 0.015, 0.015, 0.78))
 	sub_box.theme = root.theme
@@ -257,6 +264,8 @@ func _process(delta: float) -> void:
 	helmet.material.set_shader_parameter("red", red)
 	helmet.material.set_shader_parameter("aspect", helmet.size.x / maxf(helmet.size.y, 1.0))
 	overlay.queue_redraw()
+	ring.visible = m.in_intro and not m.paused
+	ring.queue_redraw()
 
 
 # ================================================================ 화면 고르기
@@ -891,7 +900,7 @@ func _flick_mark(cam: Camera3D, f: Fight) -> void:
 func _title() -> void:
 	menu = TitleMenu.new()
 	center.add_child(menu)
-	menu.setup(m.has_save())
+	menu.setup(m.going_on())
 	menu.chosen.connect(_chosen)
 
 
@@ -899,9 +908,11 @@ func _chosen(id: String) -> void:
 	m.sfx.play("ui")
 	match id:
 		"start":
-			m.act("new")
-		"continue":
-			m.act("continue")
+			m.act("play")
+		"new_game":
+			m.act("new_intro")
+		"codex":
+			show_codex()
 		"settings":
 			show_settings()
 		"credits":
@@ -1071,14 +1082,6 @@ func show_settings(from_pause := false) -> void:
 		c.button_pressed = m.opt[s[0]]
 		c.toggled.connect(func(x): m.set_opt(s[0], x))
 		v.add_child(c)
-	if m.mode == "title":                      # 처음 화면의 글자 그림에 없는 것
-		var h := HBoxContainer.new()
-		h.add_child(_button("도감", show_codex, true, 17))
-		if m.meta["intro_seen"]:
-			h.add_child(_button("도입부터 다시 보기", func():
-				close_modal()
-				m.act("new_intro"), true, 17))
-		v.add_child(h)
 	v.add_child(_button("닫기", func():
 		if from_pause:
 			show_pause()
@@ -1147,6 +1150,19 @@ func _str(p: Vector2, s: String, size: int, c: Color, font: Font = null, centere
 		p.x -= f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x * 0.5
 	overlay.draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color(0, 0, 0, 0.85))
 	overlay.draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)
+
+
+# 오른쪽 아래의 고리: 스페이스를 누르고 있는 만큼 위에서부터 시계 방향으로 채워진다
+func _draw_ring() -> void:
+	var c := ring.size - Vector2(62, 62)
+	var a: float = clampf(m.skip_hold / m.SKIP_SEC, 0.0, 1.0)
+	var on := 1.0 if a > 0.0 else 0.45
+	ring.draw_arc(c, 24.0, 0.0, TAU, 64, Color(1, 0.92, 0.8, 0.22 * on), 9.0, true)
+	if a > 0.0:
+		ring.draw_arc(c, 24.0, -PI * 0.5, -PI * 0.5 + TAU * a, maxi(3, ceili(64 * a)), Color(1.0, 0.8, 0.45), 9.0, true)
+	var s := "스페이스를 길게 눌러 건너뛰기"
+	var w := f_text.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	ring.draw_string(f_text, c + Vector2(-44.0 - w, 5), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.92, 0.8, 0.8 * on))
 
 
 func _draw_overlay() -> void:
