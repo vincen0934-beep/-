@@ -1,7 +1,7 @@
 extends SceneTree
 ## 화면을 한 장씩 찍어 본다 (화면 밖 창, 소리 끔).
 ## godot --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 30 -s res://tools/shots.gd -- <출력폴더> <장면...> [폭x높이]
-## 장면: title intro door table synergy fight1 fight2 loot shop pact boon fp boss1 boss2 boss3 result ending codex credits settings full
+## 장면: title intro door table synergy fight1 fight2 loot shop pact boon fp boss1 boss2 boss3 cue1 cue2 cue3 (보스의 공격마다 준비, 번쩍임, 타격) result ending codex credits settings full
 
 var m
 var out := ""
@@ -13,6 +13,8 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	var names := []
 	for x in a.slice(1):
+		if x.begins_with("only="):
+			continue
 		if x.contains("x") and x.split("x")[0].is_valid_int():
 			root.size = Vector2i(int(x.split("x")[0]), int(x.split("x")[1]))
 		else:
@@ -21,6 +23,7 @@ func _initialize() -> void:
 	m.save_on = false
 	m.quiet = true
 	root.add_child(m)
+	RenderingServer.render_loop_enabled = false
 	run(names)
 
 
@@ -29,9 +32,11 @@ func frames(n: int) -> void:
 		await process_frame
 
 
-func shot(n: String) -> void:
+func shot(n: String) -> void:                  # 찍을 때만 그린다 (그래픽카드 없는 곳에서도 빨리 끝나게)
+	RenderingServer.render_loop_enabled = true
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(out + "/" + n + ".png")
+	RenderingServer.render_loop_enabled = false
 
 
 func fresh(act := 1, stage := 1, phase := "prep") -> void:
@@ -74,6 +79,47 @@ func boss(act: int, name: String, secs: Array) -> void:
 			await process_frame
 			n += 1
 		await shot("%s_%02d" % [name, int(s)])
+
+
+# 보스의 공격을 하나씩 시켜 준비 자세, 번쩍임, 때린 순간을 찍는다
+func cues(act: int, ids: Array) -> void:
+	for a in OS.get_cmdline_user_args():       # only=nail 처럼 하나만
+		if a.begins_with("only="):
+			ids = [a.trim_prefix("only=")]
+	await boss(act, "cue%d" % act, [4])
+	var f: Fight = m.fight
+	for id in ids:
+		var u: Fight.Unit = f.units[0]
+		for x in f.units:
+			if x.def.attacks.any(func(a): return a["id"] == id):
+				u = x
+		f.teles.clear()
+		f.hp = 999
+		u.phase = 3
+		u.state = "idle"
+		u.cd = 0.0
+		u.forced = id
+		f.pos = (u.pos + Vector2(0, 3.4)).clamp(Vector2(-6, -2), Vector2(6, 5.5))
+		var done := {}
+		for i in 150:
+			for x in f.units:                  # 다른 부분은 쉬게 한다
+				if x != u:
+					x.cd = 9.0
+			var d: Vector2 = u.pos - f.pos
+			m.yaw = atan2(-d.x, -d.y)
+			m.pitch = -0.6 if "down" in OS.get_cmdline_user_args() else 0.16      # down: 바닥 표시를 본다
+			await process_frame
+			var left := 9.0
+			for te in f.teles:
+				if te.owner == u:
+					left = minf(left, te.dur - te.t)
+			for q in [["wind", 0.55], ["glint", 0.32]]:
+				if left < q[1] and not done.has(q[0]):
+					done[q[0]] = true
+					await shot("cue%d_%s_%s" % [act, id, q[0]])
+			if done.has("glint") and left > 1.0:
+				await shot("cue%d_%s_hit" % [act, id])
+				break
 
 
 func run(names: Array) -> void:
@@ -406,6 +452,12 @@ func run(names: Array) -> void:
 				for i in 6:
 					await frames(4)
 					await shot("riposte_%d" % i)
+			"cue1":
+				await cues(1, ["nail", "hammer", "chain", "triple", "nails"])
+			"cue2":
+				await cues(2, ["nail", "sweep", "leap", "rain", "fan"])
+			"cue3":
+				await cues(3, ["nail", "hammer", "sweep"])
 			"boss1":
 				await boss(1, "boss1", [2, 4, 6, 7, 9, 11, 13, 15])
 			"boss2":
