@@ -768,6 +768,12 @@ func _hold_skip(delta: float) -> void:
 ## 모든 버튼이 지나가는 곳
 func act(k: String, a = null) -> void:
 	match k:
+		"play":                                    # 처음 화면의 게임 시작: 하던 판이 있으면 잇고, 없으면 처음부터
+			if has_save():
+				_continue()
+			else:
+				new_run(true)
+			return
 		"new":
 			if not busy or mode == "title":
 				new_run(not meta["intro_seen"])
