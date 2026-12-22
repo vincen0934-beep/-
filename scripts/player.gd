@@ -161,11 +161,14 @@ func push_point() -> Vector3:                  # 손바닥이 닿는 곳 (세상
 var drive := false                         # 걸음을 카메라 움직임으로 센다 (연출). 아니면 main 이 phase 를 넣는다
 
 
+var rise_yaw := 0.0                        # 일어날 때 바라보는 쪽
+
+
 func _rise() -> void:                          # 네 발에서 일어서기까지. 카메라 높이를 따라간다
 	var c := cam.position
 	var k := smoothstep(0.55, 1.58, c.y)
 	scale = Vector3.ONE
-	rotation = Vector3(0, PI, 0)
+	rotation = Vector3(0, rise_yaw + PI, 0)
 	position = Vector3(c.x, 0.0, c.z)
 	var neck := Vector3(0, c.y - lerpf(0.10, EYE - neck_y, k), lerpf(-0.15, -0.13, k))
 	var want := Vector3(0, lerpf(0.40, hip_y, k), lerpf(-0.60, -0.13, k))
