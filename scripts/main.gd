@@ -204,14 +204,6 @@ func has_save() -> bool:
 	return save_on and _read(SAVE).has("phase")
 
 
-# 이어서 할 판을 처음 화면에 적는 말. 없으면 빈 글
-func going_on() -> String:
-	if not has_save():
-		return ""
-	var d := _read(SAVE)
-	return "%s 이어서 · %d막" % [Hud.josa(str(d.get("name", "잿불")), "과", "와"), int(d.get("act", 1))]
-
-
 func save_run() -> void:
 	for k in run.seen_items:
 		meta["items"][k] = true
@@ -776,12 +768,6 @@ func _hold_skip(delta: float) -> void:
 ## 모든 버튼이 지나가는 곳
 func act(k: String, a = null) -> void:
 	match k:
-		"play":                                    # 처음 화면의 게임 시작. 하던 판이 있으면 잇는다. 한 번도 안 해 봤으면 도입부터
-			if has_save():
-				_continue()
-			else:
-				new_run(not meta["intro_seen"])
-			return
 		"new":
 			if not busy or mode == "title":
 				new_run(not meta["intro_seen"])
