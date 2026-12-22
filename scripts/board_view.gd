@@ -648,7 +648,7 @@ func _event(e: Dictionary) -> void:
 			sfx.play_later("boom", 0.05, 0.0, 0.8)
 			shake = maxf(shake, 1.0)
 			burst(e["pos"], 1.2, Color(0.6, 0.02, 0.01), 40)
-			text(e["pos"] + Vector2(0, 0.5), "치명 일격", Color(1, 0.3, 0.15), 1.8)
+			text(e["pos"] + Vector2(-1.3, 0.5), "치명 일격", Color(1, 0.3, 0.15), 1.8)
 		"parry":
 			sfx.play("parry")
 			shake = maxf(shake, 0.2)

@@ -1,6 +1,6 @@
 extends SceneTree
 ## 실제 게임 화면을 띄우고 진짜 키, 마우스 입력과 버튼 클릭으로 진행해 본다 (화면 밖 창).
-## godot --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 60 --disable-vsync -s res://tools/play_test.gd -- <intro|skip|chair|flick|act1|act2|act3|retry|save|layout|ending|leave>
+## godot --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 60 --disable-vsync -s res://tools/play_test.gd -- <intro|skip|chair|flick|act1|act2|act3|retry|save|layout|ending|leave|menu>
 ## 보스전은 사람이 아니라 봇이 키보드와 마우스 입력을 넣는다. 저장은 시험용 파일에만 한다.
 
 var m
@@ -52,6 +52,7 @@ func go() -> void:
 		"layout": await layout()
 		"ending", "ending2", "ending3", "ending4": await ending()
 		"leave": await leave()
+		"menu": await menu()
 	print("%s: %d개 중 실패 %d개" % [tag, n, bad])
 	wipe()
 	quit(1 if bad else 0)
@@ -128,13 +129,18 @@ func press(b: Button) -> void:
 	await frames(3)
 
 
+# 처음 화면의 글자는 그림이라 이름을 따로 갖고 있다
+func label(b: Button) -> String:
+	return b.text if b.text != "" else b.accessibility_name
+
+
 func click(text: String, quiet := false) -> bool:
 	for b in buttons():
-		if b.text.begins_with(text) and not b.disabled:
+		if label(b).begins_with(text) and not b.disabled:
 			await press(b)
 			return true
 	if not quiet:
-		ok(false, "버튼 없음: " + text, buttons().map(func(b): return b.text))
+		ok(false, "버튼 없음: " + text, buttons().map(label))
 	return false
 
 
@@ -248,7 +254,7 @@ func walk_in() -> void:
 
 func intro() -> void:
 	ok(m.mode == "title" and not m.has_save(), "처음 화면, 저장 없음")
-	await click("새 판")
+	await click("게임 시작")
 	await look_around()
 	await walk_in()
 	await to_first_table()
@@ -318,7 +324,7 @@ func chair() -> void:
 
 func skip() -> void:
 	# 가: 누운 채로 건너뛰기
-	await click("새 판")
+	await click("게임 시작")
 	await frames(30)
 	await tap(KEY_ESCAPE)
 	ok(m.paused, "연출 중 Esc 로 멈춘다")
@@ -330,7 +336,7 @@ func skip() -> void:
 	# 나: 걷는 도중 건너뛰기
 	m.act("title")
 	await frames(10)
-	await click("도입부터 다시 보기")
+	await click("새게임")
 	await until(func(): return m.mode == "walk", "걷기", 1500)
 	await tap(KEY_ESCAPE)
 	await click("연출 건너뛰기")
@@ -342,7 +348,7 @@ func skip() -> void:
 	# 다: 끝까지 걸어서
 	m.act("title")
 	await frames(10)
-	await click("도입부터 다시 보기")
+	await click("새게임")
 	await walk_in()
 	await to_first_table()
 	ok(state() == a, "직접 걸어 들어온 경우와 건너뛴 경우의 상태가 같다")
@@ -468,6 +474,12 @@ func boss_once(lim := 60 * 240) -> bool:
 	await frames(8)
 	ok(m.fight.blocking, "오른쪽 버튼을 누르면 방패를 든다")
 	mouse(MOUSE_BUTTON_RIGHT, false)
+	await frames(4)
+	key(KEY_F, true)
+	await frames(6)
+	ok(m.fight.swat >= 0.0 and not m.fight.blocking, "F 를 누르면 왼팔로 패링한다", m.fight.swat)
+	key(KEY_F, false)
+	await frames(50)
 	await tap(KEY_SPACE)
 	await until(func(): return m.mode == "boss", "보스 등장", 300)
 	var f: Fight = m.fight
@@ -606,7 +618,7 @@ func act(a: int) -> void:
 
 # ================================================================ 죽음과 재도전
 func retry() -> void:
-	await click("새 판")
+	await click("게임 시작")
 	await frames(10)
 	m.skip()
 	await until(func(): return m.busy and m.mode == "scene" and not m.skipping, "병사")
@@ -647,6 +659,89 @@ func retry() -> void:
 	var f = m.fight
 	await click("2배속")
 	ok(m.fight == f and m.speed == 2, "재도전 뒤에도 버튼이 한 번만 먹는다")
+
+
+# ================================================================ 처음 화면
+func picked() -> String:
+	var f := root.gui_get_focus_owner()
+	return label(f) if f is Button else ""
+
+
+func hover(what: String) -> void:
+	for b in buttons():
+		if label(b) == what:
+			var e := InputEventMouseMotion.new()
+			e.position = root.get_final_transform() * b.get_global_rect().get_center()
+			e.global_position = e.position
+			Input.parse_input_event(e)
+	await frames(3)
+
+
+func menu() -> void:
+	ok(picked() == "게임 시작" and m.hud.menu.items["continue"].disabled, "처음 켜면 게임 시작이 골라져 있고 이어하기는 꺼져 있다", picked())
+	ok(buttons().map(label) == ["게임 시작", "이어하기", "새게임", "설정", "제작진", "게임 종료"], "선택지가 순서대로 있다", buttons().map(label))
+	await tap(KEY_DOWN)
+	ok(picked() == "새게임", "아래 키는 꺼진 이어하기를 건너뛴다", picked())
+	await hover("제작진")
+	ok(picked() == "제작진", "마우스를 올리면 골라진다", picked())
+	await hover("이어하기")
+	ok(picked() == "제작진", "꺼진 이어하기는 골라지지 않는다", picked())
+	await click("제작진")
+	ok(m.hud.modal.visible, "제작진 창이 열린다")
+	await tap(KEY_DOWN)
+	ok(picked() in ["", "닫기"], "창이 열려 있으면 뒤의 글자는 골라지지 않는다", picked())
+	await tap(KEY_ESCAPE)
+	ok(not m.hud.modal.visible and picked() == "제작진", "Esc 로 닫으면 골랐던 글자로 돌아온다", picked())
+	# 처음 켠 상태: 게임 시작이 도입부터 시작한다
+	await hover("게임 시작")
+	await tap(KEY_ENTER)
+	await frames(5)
+	ok(m.in_intro and m.hud.ring.visible and m.hud.menu == null, "기록이 없으면 게임 시작이 다른 방의 도입부터 시작한다", m.mode)
+	await start_at(1, 21)
+	m.save_run()
+	m.act("title")
+	await frames(5)
+	ok(picked() == "이어하기", "하던 판이 있으면 이어하기가 켜지고 골라져 있다", picked())
+	await click("이어하기")
+	await frames(10)
+	ok(m.mode == "table" and not m.in_intro, "이어하기가 하던 판을 잇는다", m.mode)
+	# 새게임: 기록이 있어도 도입부터. 메뉴에서 누르던 스페이스는 세지 않는다
+	m.act("title")
+	await frames(5)
+	await hover("새게임")
+	key(KEY_SPACE, true)
+	await frames(3)
+	key(KEY_SPACE, false)
+	await frames(3)
+	ok(m.in_intro and m.has_save(), "새게임은 도입부터 시작하고, 탁자에 앉기 전에는 하던 판이 남아 있다")
+	# 누운 채로: 3초를 못 채우면 그대로, 채우면 책상 앞
+	key(KEY_SPACE, true)
+	await frames(150)
+	ok(m.in_intro and m.skip_hold > 2.3, "2.5초로는 건너뛰지 않는다", m.skip_hold)
+	key(KEY_SPACE, false)
+	await frames(40)
+	ok(m.in_intro and m.skip_hold == 0.0, "떼면 고리가 비워진다", m.skip_hold)
+	key(KEY_SPACE, true)
+	await frames(190)
+	key(KEY_SPACE, false)
+	ok(not m.in_intro and not m.hud.ring.visible and m.stage.cam.position.distance_to(m.TABLE_POS) < 0.6, "3초를 채우면 바로 책상 앞이다", m.stage.cam.position)
+	await to_first_table()
+	ok(m.run.phase == "prep" and soldiers() == 1, "건너뛴 뒤 첫 준비 화면까지 간다", state())
+	# 걷다가, 그리고 의자에 앉는 도중에
+	for sitting in [false, true]:
+		m.act("title")
+		await frames(5)
+		await click("새게임")
+		await until(func(): return m.mode == "walk", "걷기", 1500)
+		if sitting:
+			m.walker.position = Vector3(0.3, 0.02, 3.6)
+			m._sit()
+			await frames(5)
+		key(KEY_SPACE, true)
+		await until(func(): return not m.in_intro, "건너뛰기", 200)
+		key(KEY_SPACE, false)
+		await to_first_table()
+		ok(m.run.phase == "prep" and soldiers() == 1 and m.stage.chair.position.is_equal_approx(Stage.CHAIR_IN) and m.stage.door.rotation.y == 0.0, "%s 건너뛰어도 의자와 문이 제자리다" % ("앉다가" if sitting else "걷다가"), [m.stage.chair.position, m.stage.door.rotation.y])
 
 
 # ================================================================ 저장
@@ -693,7 +788,7 @@ func save() -> void:
 	f.close()
 	m.to_title()
 	await frames(10)
-	ok(not m.has_save() and not buttons().any(func(x): return x.text == "이어하기"), "깨진 저장 파일이 있어도 처음 화면이 뜬다")
+	ok(not m.has_save() and m.hud.menu.items["continue"].disabled, "깨진 저장 파일이 있어도 처음 화면이 뜬다")
 
 
 func ending() -> void:
@@ -816,6 +911,8 @@ func layout() -> void:
 		var out := []
 		m.to_title()
 		out += await check("처음")
+		m.hud.show_credits()
+		out += await check("제작진")
 		m.hud.show_settings()
 		out += await check("설정")
 		for k in DB.enemies:

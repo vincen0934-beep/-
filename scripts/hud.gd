@@ -8,6 +8,12 @@ const DIM := Color(0.66, 0.60, 0.52)
 const GOLD := Color(1.0, 0.76, 0.38)
 const BAD := Color(1.0, 0.42, 0.33)
 const GOOD := Color(0.55, 0.9, 0.55)
+# 제작진 창: [맡은 일, 이름]
+const CREDITS := [
+	["만든 사람", "남준, 창빈"],
+	["엔진", "Godot Engine"],
+	["글꼴", "나눔고딕, 나눔명조 (네이버, SIL Open Font License)"],
+]
 
 var m                                      # main.gd
 var f_text: Font
@@ -17,6 +23,7 @@ var root: Control
 var overlay: Control                       # 체력 막대, 조준점 등 직접 그리는 것
 var helmet: ColorRect
 var fade: ColorRect
+var ring: Control                          # 도입을 건너뛰는 고리. 암전 위에도 보인다
 var sub: Label
 var sub_box: PanelContainer
 var sub_t := 0.0
@@ -30,6 +37,7 @@ var info: PanelContainer
 var info_box: VBoxContainer
 var modal: Control                         # 설정, 도감, 이름, 일시정지
 var center: Control                        # 타이틀, 결과
+var menu: TitleMenu                        # 처음 화면일 때만 있다
 var bar: HBoxContainer                     # 전투 중 배속 등
 var sel: Array = []                        # 고른 칸
 var card := -1                             # 고른 보상/상품
@@ -68,6 +76,11 @@ func setup(main) -> void:
 	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fade)
+	ring = Control.new()
+	ring.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.draw.connect(_draw_ring)
+	add_child(ring)
 	# 자막은 암전 위에도 보인다
 	sub_box = _panel(Color(0.02, 0.015, 0.015, 0.78))
 	sub_box.theme = root.theme
@@ -251,6 +264,8 @@ func _process(delta: float) -> void:
 	helmet.material.set_shader_parameter("red", red)
 	helmet.material.set_shader_parameter("aspect", helmet.size.x / maxf(helmet.size.y, 1.0))
 	overlay.queue_redraw()
+	ring.visible = m.in_intro and not m.paused
+	ring.queue_redraw()
 
 
 # ================================================================ 화면 고르기
@@ -263,6 +278,7 @@ func refresh() -> void:
 	bar.visible = fight
 	info.visible = false
 	_clear(center)
+	menu = null
 	_clear(bar)
 	center.visible = m.mode in ["title", "result"]
 	if m.mode == "title":
@@ -891,29 +907,27 @@ func _flick_mark(cam: Camera3D, f: Fight) -> void:
 
 # ================================================================ 타이틀, 결과
 func _title() -> void:
-	var v := VBoxContainer.new()
-	v.position = Vector2(84, 120)
-	v.custom_minimum_size.x = 330
-	v.add_theme_constant_override("separation", 9)
-	center.add_child(v)
-	v.add_child(_label("가장 약한 영혼", 62, Color(0.98, 0.9, 0.78), f_title))
-	v.add_child(_label("악마가 던져 준 병사 하나. 얼마나 버티나 보자고.", 17, DIM))
-	var sp := Control.new()
-	sp.custom_minimum_size.y = 34
-	v.add_child(sp)
-	var list := []
-	if m.has_save():
-		list.append(["이어하기", func(): m.act("continue")])
-	list.append(["새 판", func(): m.act("new")])
-	if m.meta["intro_seen"]:
-		list.append(["도입부터 다시 보기", func(): m.act("new_intro")])
-	list += [["설정", func(): show_settings()], ["끝내기", func(): m.act("quit")]]
-	for x in list:
-		var b := _button(x[0], x[1], true, 20)
-		b.custom_minimum_size = Vector2(290, 46)
-		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		v.add_child(b)
+	menu = TitleMenu.new()
+	center.add_child(menu)
+	menu.setup(m.has_save())
+	menu.chosen.connect(_chosen)
+
+
+func _chosen(id: String) -> void:
+	m.sfx.play("ui")
+	match id:
+		"start":
+			m.act("new")
+		"continue":
+			m.act("continue")
+		"new_game":
+			m.act("new_intro")
+		"settings":
+			show_settings()
+		"credits":
+			show_credits()
+		"quit":
+			m.act("quit")
 
 
 func _result() -> void:
@@ -951,6 +965,8 @@ func _result() -> void:
 func _open_modal(title: String, w := 560) -> VBoxContainer:
 	_clear(modal)
 	modal.visible = true
+	if menu:
+		menu.wake(false)
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.6)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -971,6 +987,8 @@ func _open_modal(title: String, w := 560) -> VBoxContainer:
 func close_modal() -> void:
 	_clear(modal)
 	modal.visible = false
+	if menu:
+		menu.wake(true)
 
 
 func show_name() -> void:
@@ -1078,6 +1096,14 @@ func show_settings(from_pause := false) -> void:
 			show_pause()
 		else:
 			close_modal(), true, 19))
+
+
+func show_credits() -> void:
+	var v := _open_modal("제작진", 560)
+	for c in CREDITS:
+		v.add_child(_label(c[0], 15, DIM, f_bold))
+		v.add_child(_label(c[1], 19, INK, null, true))
+	v.add_child(_button("닫기", close_modal, true, 19))
 
 
 const CODEX := ["아이템", "시너지", "몬스터", "기록"]
@@ -1193,6 +1219,19 @@ func _str(p: Vector2, s: String, size: int, c: Color, font: Font = null, centere
 		p.x -= f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x * 0.5
 	overlay.draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color(0, 0, 0, 0.85))
 	overlay.draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)
+
+
+# 오른쪽 아래의 고리: 스페이스를 누르고 있는 만큼 위에서부터 시계 방향으로 채워진다
+func _draw_ring() -> void:
+	var c := ring.size - Vector2(62, 62)
+	var a: float = clampf(m.skip_hold / m.SKIP_SEC, 0.0, 1.0)
+	var on := 1.0 if a > 0.0 else 0.45
+	ring.draw_arc(c, 24.0, 0.0, TAU, 64, Color(1, 0.92, 0.8, 0.22 * on), 9.0, true)
+	if a > 0.0:
+		ring.draw_arc(c, 24.0, -PI * 0.5, -PI * 0.5 + TAU * a, maxi(3, ceili(64 * a)), Color(1.0, 0.8, 0.45), 9.0, true)
+	var s := "스페이스를 길게 눌러 건너뛰기"
+	var w := f_text.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	ring.draw_string(f_text, c + Vector2(-44.0 - w, 5), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.92, 0.8, 0.8 * on))
 
 
 func _draw_overlay() -> void:
