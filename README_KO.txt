@@ -14,6 +14,9 @@
   Esc       멈춤, 설정, 연출 건너뛰기
 
 주고받기 (깃허브, Windows)
+  저장소    https://github.com/vincen0934-beep/-
+  시작      git clone 후 Godot 4.8 로 project.godot 열기 (.godot 폴더는 자동으로 다시 생긴다)
+  브랜치    문제 하나마다 하나. 같은 .tscn 은 한 사람만 고친다
   받기      깃허브_받기.bat 을 더블클릭. 친구의 수정이 내 폴더에 합쳐진다. 작업 시작 전에 한다
   올리기    깃허브_올리기.bat 을 더블클릭하고 무엇을 바꿨는지 적는다. 열리는 화면에서 Create pull request,
             둘이 확인한 뒤 Merge 를 누르면 main 에 들어간다
