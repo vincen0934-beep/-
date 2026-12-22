@@ -1,5 +1,5 @@
 extends SceneTree
-## 삼각형이 많은 모델(괴물의 털, 내 몸)을 가볍게 줄여 models/light/<이름>.res 로 저장한다.
+## 삼각형이 많은 모델(괴물의 털, 내 몸, 기어다니는 손)을 가볍게 줄여 models/light/<이름>.res 로 저장한다.
 ## 게임은 이 파일이 있으면 쓰고, 없으면 원래 모델을 그대로 쓴다. vespers.glb 나 player.glb 를 바꾸면 다시 돌린다.
 ## godot --headless --path . -s res://tools/make_light_models.gd        (편집기용 Godot 으로만 된다)
 
@@ -15,10 +15,11 @@ func _initialize() -> void:
 				_shrink(k, mi.mesh, JOBS[k][1])
 				break
 		scn.free()
+	_shrink("CrawlHand", load("res://scripts/crawl_hand.gd").build(), 0.42, true)
 	quit()
 
 
-func _shrink(k: String, src: ArrayMesh, keep: float) -> void:
+func _shrink(k: String, src: ArrayMesh, keep: float, skin := false) -> void:
 	var out := ArrayMesh.new()
 	for s in src.get_surface_count():
 		var a := src.surface_get_arrays(s)
@@ -51,5 +52,7 @@ func _shrink(k: String, src: ArrayMesh, keep: float) -> void:
 		var eight := Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if src.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS else 0
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, eight)
 		out.surface_set_name(s, src.surface_get_name(s))
+		if skin:
+			out.surface_set_material(s, src.surface_get_material(s))
 		print("%s: 삼각형 %d -> %d, 점 %d -> %d" % [k, full / 3, idx.size() / 3, n, used.size()])
 	ResourceSaver.save(out, "res://models/light/%s.res" % k, ResourceSaver.FLAG_COMPRESS)

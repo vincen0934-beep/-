@@ -24,6 +24,7 @@ var cue_arm: ShaderMaterial                # 무기를 든 팔의 빛
 var cue_on := false
 
 static var cache := {}
+const CrawlHand := preload("res://scripts/crawl_hand.gd")
 const HAND_SCALE := 1.65
 
 
@@ -41,8 +42,9 @@ func setup(k: String) -> void:
 	flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	flash_mat.albedo_color = Color(1, 0.8, 0.6, 0.0)
-	if k == "hand":                           # 악마의 오른손을 떼어 낸 것 (models/devil_hand.glb)
-		var h: Node3D = load("res://models/devil_hand.glb").instantiate()
+	if k == "hand":                           # 지금 괴물의 오른손을 떼어 낸 것 (scripts/crawl_hand.gd)
+		var h := MeshInstance3D.new()
+		h.mesh = CrawlHand.mesh()
 		h.scale = Vector3.ONE * HAND_SCALE     # 손 길이 1.05 -> 병사만 한 크기
 		h.position = Vector3(0, 0.28 * HAND_SCALE / 2.0, -0.35 * HAND_SCALE)
 		h.rotation = Vector3(PI / 2, 0, 0)    # 손등이 위, 손가락이 앞
@@ -61,6 +63,8 @@ func setup(k: String) -> void:
 		meshes.append(m)
 		m.extra_cull_margin = 0.5
 		m.layers = 5
+		if k == "hand":                         # 괴물의 살갗을 그대로 쓴다
+			continue
 		for i in m.mesh.get_surface_count():
 			m.set_surface_override_material(i, tuned(m.mesh.surface_get_material(i)))
 
@@ -308,7 +312,7 @@ func _pose_hand(want: Dictionary) -> void:
 	var up := 0.0
 	if want.has("ArmR") and want["ArmR"].x < -2.0:         # 덮치기 전에 벌떡 선다
 		up = 1.0
-	h.position.y = lerpf(h.position.y, 0.23 + 0.5 * up + absf(c) * 0.1, 0.2)
+	h.position.y = lerpf(h.position.y, 0.28 + 0.5 * up + absf(c) * 0.1, 0.2)
 	h.rotation = h.rotation.lerp(Vector3(PI / 2 - 0.7 * up + c * 0.08, c * 0.12, sin(t * 11.0) * 0.12 * walk), 0.2)
 
 
