@@ -18,6 +18,18 @@ units = Array[Dictionary]([{
 "e": "lancer",
 "x": 2.5,
 "y": -4.0
+}, {
+"e": "rag_doll",
+"x": -4.0,
+"y": -4.5
+}, {
+"e": "rag_doll",
+"x": 4.0,
+"y": -4.5
+}, {
+"e": "rag_doll",
+"x": 0.0,
+"y": -3.5
 }])
-hp_mul = 2.3
-dmg_mul = 2.0
+hp_mul = 2.5
+dmg_mul = 1.15

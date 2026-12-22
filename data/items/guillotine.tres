@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_m3r01"]
+
+[resource]
+script = ExtResource("1_m3r01")
+id = "guillotine"
+name = "단두대의 날"
+rarity = "영웅"
+price = 24
+desc = "치명타율이 12%p 늘고, 체력 20% 이하인 일반 적은 치명타에 바로 쓰러진다. 광역: 앞에 있는 다른 적도 20%의 피해로 함께 벤다."
+traits = Array[String](["reaper", "gale"])
+mods = {
+"cleave": 0.2,
+"crit": 0.12,
+"exec_kill": 0.2
+}

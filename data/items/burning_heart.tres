@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_8ldsf"]
+
+[resource]
+script = ExtResource("1_8ldsf")
+id = "burning_heart"
+name = "꺼지지 않는 심장"
+rarity = "영웅"
+price = 24
+desc = "타격할 때마다 화상을 1 쌓고 화상 피해가 1 늘어난다. 광역: 불타는 적이 쓰러지면 폭발해 주변 적에게 피해 8과 화상 3을 준다."
+traits = Array[String](["ember", "holy"])
+mods = {
+"burn_boom": 8,
+"burn_dmg": 1,
+"burn_hit": 1
+}

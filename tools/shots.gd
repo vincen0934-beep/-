@@ -206,6 +206,22 @@ func run(names: Array) -> void:
 				m.to_table()
 				await frames(8)
 				await shot("syn_king")
+			"crowd":                             # 여럿이 나오는 전투: 준비 화면과 싸우는 모습
+				for q in [[1, 2, false], [1, 3, true], [2, 3, true], [3, 3, true], [3, 4, false]]:
+					fresh(q[0], q[1])
+					m.run.choose_elite(q[2])
+					m.run.equip = ["moon_sickle", "mill_blade", "bone_top", "feather_fan", "fire_whip", "torch", "ember_coal", ""]
+					m.to_table()
+					await frames(6)
+					await shot("crowd_%d_%d_prep" % [q[0], q[1]])
+					m.act("start")
+					m.fight.hp = 400
+					m.fight.max_hp = 400
+					for i in 2:
+						for k in 60 * 4:
+							m.fight.step(m.ai.think())
+						await frames(6)
+						await shot("crowd_%d_%d_%d" % [q[0], q[1], i])
 			"table":
 				fresh()
 				await frames(50)
@@ -323,6 +339,10 @@ func run(names: Array) -> void:
 				await frames(30)
 				await shot("boon")
 				m.act("boon", 0)
+				await frames(4)
+				await shot("boon_lit")
+				m.run.boons.append_array(["revenge", "patience", "greed", "love"].filter(func(x): return not m.run.boons.has(x)).slice(0, 2))
+				m.to_table()
 				m.run.shards = 23
 				m.hud.card = 0
 				m.hud.refresh()

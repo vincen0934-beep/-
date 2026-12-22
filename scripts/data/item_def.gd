@@ -4,7 +4,7 @@ extends Resource
 
 @export var id := ""
 @export var name := ""
-@export_enum("일반", "희귀", "저주", "전설") var rarity := "일반"
+@export_enum("일반", "희귀", "영웅", "저주", "전설") var rarity := "일반"
 @export var price := 8
 @export_multiline var desc := ""
 ## 시너지 계열 (scripts/data/traits.gd)

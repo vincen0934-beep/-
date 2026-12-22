@@ -231,6 +231,16 @@ func _boss() -> void:
 	ok(w.hp == 40 and s == 15 and w.phase == "boon", "보스를 이기면 완전 회복과 조각 15, 가호")
 	w.take_boon(0)
 	ok(w.act == 2 and w.stage == 1 and w.phase == "prep", "다음 막으로 넘어간다")
+	w.boons = ["love", "greed", "mercy"]
+	w.stage = 5
+	w.phase = "boss"
+	w.finish_fight(true, 3)
+	ok(w.act == 3 and w.stage == 1 and w.phase == "prep" and w.boons.size() == RunState.BOON_MAX, "가호 셋을 다 고른 뒤에는 보스를 이겨도 가호를 묻지 않고 다음 막으로 간다")
+	w.stage = 2
+	w.phase = "loot"
+	w.loot = []
+	w.skip_loot()
+	ok(w.phase == "shop" and w.boon_offer.is_empty(), "가호 셋을 다 고른 뒤에는 바로 상점이 열린다")
 
 
 func _combat() -> void:
@@ -397,7 +407,7 @@ func _loops() -> void:
 			worst = maxi(worst, g.take_events().size())
 		if g.result == 0:
 			stuck.append(id)
-	ok(worst < 60 and stuck.is_empty(), "장비 63개와 가호 7개를 모두 켠 채 모든 전투가 끝난다", [worst, stuck])
+	ok(worst < 120 and stuck.is_empty(), "장비 84개와 가호 7개를 모두 켠 채 모든 전투가 끝난다", [worst, stuck])
 
 
 func _save() -> void:
@@ -465,6 +475,8 @@ func _sets() -> void:
 	_traits()
 	_stacks()
 	_king()
+	_crowd()
+	_new_foes()
 	var r := fresh()
 	r.equip[0] = "sauce_shield"
 	r.store[2] = "cracked_bell"
@@ -561,7 +573,7 @@ func _traits() -> void:
 			for k in q["mods"]:
 				if not (RunState.EXTRA.has(k) or RunState.BASE.has(k) or k == "dmg"):
 					wrong.append([t, k])
-	ok(wrong.is_empty() and DB.items.size() == 64, "장비 64개 모두 계열이 있고, 모든 시너지를 끝까지 켤 수 있다", [DB.items.size(), wrong])
+	ok(wrong.is_empty() and DB.items.size() == 85, "장비 85개 모두 계열이 있고, 모든 시너지를 끝까지 켤 수 있다", [DB.items.size(), wrong])
 	ok([1, 4, 5, 6].all(func(n): return tops.has(n)), "시너지마다 끝 단계의 개수가 다르다 (1, 4, 5, 6)", tops.keys())
 	var r := fresh()
 	r.equip[0] = "tower_door"
@@ -644,7 +656,109 @@ func _king() -> void:
 		f._survived()
 	ok(t0 == 0 and f.king, "맞으면 처음부터 세고, 5번 이어서 넘기면 왕이 깨어난다", [t0, f.king])
 	var seen := 0
+	var hero := 0
 	for s in 2000:
 		var z := fresh(s)
-		seen += int("king_weight" in z._draw(4))
+		var got := z._draw(4)
+		seen += int("king_weight" in got)
+		hero += got.filter(func(q): return DB.item(q).rarity == "영웅").size()
+	ok(hero > 250 and hero < 650, "영웅 장비는 진열 한 칸에 3~8%쯤 나온다", "8000칸 중 %d" % hero)
 	ok(seen > 0 and seen < 20, "왕의 무게는 진열 1000번에 몇 번만 나온다", "2000번 중 %d" % seen)
+
+
+func _crowd() -> void:
+	# 칼바람: 앞에 있는 적을 함께 베고, 뒤에 있는 적은 놓친다
+	var r := fresh()
+	r.equip = ["moon_sickle", "feather_fan", "", "", "", "", "", ""]
+	var f := fight(r, [{"e": "butcher", "x": 0.0, "y": 3.0}, {"e": "butcher", "x": 1.4, "y": 3.2}, {"e": "butcher", "x": 0.0, "y": 6.0}])
+	f.crit = 0.0
+	f._strike()
+	var lost := f.units.map(func(u): return u.max_hp - u.hp)
+	ok(lost[0] == 6 and lost[1] > 0 and lost[1] < 6 and lost[2] == 0, "칼바람: 앞의 다른 적도 함께 베고 뒤는 베지 않는다", lost)
+	# 휩쓸기: 7타마다 뒤까지
+	r.equip[2] = "mill_blade"
+	f = fight(r, [{"e": "butcher", "x": 0.0, "y": 3.0}, {"e": "butcher", "x": 0.0, "y": 6.0}])
+	f.crit = 0.0
+	var at := []
+	for i in 14:
+		f._strike()
+		if f.take_events().any(func(e): return e["k"] == "whirl"):
+			at.append(i + 1)
+	ok(at == [7, 14] and f.units[1].hp < f.units[1].max_hp, "휩쓸기: 7타마다 주변 모두를 친다", at)
+	# 쓰러질 때 번지는 피해는 끝없이 이어지지 않고 모두 쓰러지면 이긴다
+	var g := fight(fresh(), [{"e": "rag_doll", "x": 0.0, "y": 3.0}, {"e": "rag_doll", "x": 1.0, "y": 3.0}, {"e": "rag_doll", "x": 2.0, "y": 3.0}, {"e": "butcher", "x": 3.0, "y": 3.0}])
+	g.x["soul_boom"] = 1.0
+	g.x["poison_cloud"] = 6
+	g.x["burn_boom"] = 8
+	for u in g.units:
+		u.poison = 6.0
+		u.burn = 5
+	g._damage(g.units[0], 99, "direct")
+	ok(g.units.filter(func(u): return u.alive()).size() == 1 and g.units[3].hp < g.units[3].max_hp, "번지는 피해: 인형 셋이 이어서 쓰러지고 백정은 버틴다", g.units[3].hp)
+	var z := fight(fresh(), [{"e": "butcher", "x": 0.0, "y": 3.0}, {"e": "butcher", "x": 1.5, "y": 3.0}])
+	z.x["ice_burst"] = 6
+	z.units[1].chill = 4
+	z.add_chill(z.units[0], 6)
+	ok(z.units[1].ice > 0.0 and z.units[0].hp < z.units[0].max_hp, "냉기 폭발은 옆 적을 이어서 얼리고 한 번씩만 돈다", z.units.map(func(u): return u.max_hp - u.hp))
+	z.x["heal_wave"] = 2
+	z.hp = 10
+	var h1: int = z.units[0].hp
+	z.heal(4)
+	z.heal(4)
+	ok(h1 - z.units[0].hp == 11, "성가의 물결: 회복 4에 피해 11, 재사용 1초", h1 - z.units[0].hp)
+
+
+func _new_foes() -> void:
+	# 문짝: 헛친 뒤에만 온전히 맞는다
+	var f := fight(fresh(), [{"e": "plank_guard", "x": 0.0, "y": 3.0}])
+	f.crit = 0.0
+	f._strike()
+	var a: int = f.units[0].max_hp - f.units[0].hp
+	f._open(f.units[0], 1.0)
+	f._strike()
+	ok(a == 3 and f.units[0].max_hp - f.units[0].hp == 9, "문짝 든 시종: 직접 공격은 절반, 빈틈에는 온전히", [a, f.units[0].max_hp - f.units[0].hp])
+	# 종: 다친 동료를 되돌리고, 기절시키면 끊긴다
+	for cut in [false, true]:
+		var g := fight(fresh(), [{"e": "bell_ringer", "x": 0.0, "y": -5.0}, {"e": "butcher", "x": 4.0, "y": -5.0}])
+		g.units[1].hp = 40
+		g.units[0].cd = 0.0
+		for i in int(2.3 / Fight.DT):
+			g.step({})
+			if cut and i == 30:
+				g._stun(g.units[0], 0.5)
+		ok(g.units[1].hp == (40 if cut else 65), "치유의 종: " + ("기절시키면 끊긴다" if cut else "다친 동료의 체력을 25% 되돌린다"), g.units[1].hp)
+	var c := fight(fresh(), [{"e": "clerk", "x": 0.0, "y": -5.0}, {"e": "butcher", "x": 4.0, "y": -5.0}])
+	c.units[0].forced = "urge"
+	c.units[0].cd = 0.0
+	for i in int(2.0 / Fight.DT):
+		c.step({})
+	ok(c.units[1].fast > 0.0 and is_equal_approx(c._rage(c.units[1]), 0.7), "계약 서기: 동료의 공격이 30% 빨라진다", c.units[1].fast)
+	# 촛불 아이: 쓰러진 자리에서 터진다
+	var b := fight(fresh(), [{"e": "candle_child", "x": 0.0, "y": 3.2}, {"e": "butcher", "x": 0.0, "y": -5.0}])
+	b._damage(b.units[0], 99, "direct")
+	for i in int(1.0 / Fight.DT):
+		b.step({})
+	ok(b.stats["taken"].has("촛불 아이"), "촛불 아이: 쓰러진 자리에 서 있으면 촛농에 덴다", b.stats["taken"])
+	# 바늘 부채: 다섯 갈래지만 한 번의 공격으로 센다
+	var k := fresh()
+	k.equip[0] = "king_weight"
+	var n := fight(k, [{"e": "needler", "x": -6.0, "y": -5.0}])
+	n.units[0].cd = 0.0
+	n.pos = Vector2(1, 2)
+	var shots := 0
+	for i in int(2.6 / Fight.DT):
+		n.inv = 1.0
+		n.step({})
+		shots += n.take_events().filter(func(e): return e["k"] == "shoot").size()
+	ok(shots == 5 and n.turns == 1, "바늘 부채: 다섯 갈래를 넘겨도 왕의 무게는 한 번으로 센다", [shots, n.turns])
+	# 여럿이 덤벼도 한꺼번에 공격을 준비하는 수는 정해져 있다
+	var e := DB.encounters["a3_3e"] as EncounterDef
+	var m := Fight.new()
+	m.setup(fresh().combat_stats(), e, 3, "guard")
+	m.hp = 99999
+	m.max_hp = 99999
+	var top := 0
+	for i in 60 * 30:
+		m.step({})
+		top = maxi(top, m._winding())
+	ok(e.units.size() >= 8 and top <= 4, "정예전은 8마리 이상, 동시에 공격을 준비하는 적은 넷까지", [e.units.size(), top])

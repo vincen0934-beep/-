@@ -11,7 +11,7 @@ func item(id: String, name: String, rarity: String, traits: Array, desc: String,
 	var r := ItemDef.new()
 	r.id = id; r.name = name; r.rarity = rarity; r.desc = desc; r.mods = mods; r.effect = effect; r.p = p
 	r.traits.assign(traits)
-	r.price = {"일반": 8, "희귀": 14, "저주": 6, "전설": 60}[rarity]
+	r.price = {"일반": 8, "희귀": 14, "영웅": 24, "저주": 6, "전설": 60}[rarity]
 	save(r, "items")
 
 
@@ -39,10 +39,11 @@ func enc(id: String, title: String, units: Array, v := {}) -> void:
 	r.id = id; r.title = title
 	if not v.get("boss", false):
 		var ramp := 1.0 + 0.03 * (int(id[3]) - 1) if id[1] == "3" else 1.0     # 3막은 막 안에서도 갈수록 세진다
-		r.hp_mul = {"1": 1.05, "2": 2.3, "3": 2.85}[id[1]] * ramp
-		r.dmg_mul = {"1": 1.0, "2": 2.0, "3": 2.15}[id[1]] * ramp
+		r.hp_mul = {"1": 1.2, "2": 2.5, "3": 3.0}[id[1]] * ramp * v.get("hpk", 1.0)      # hpk, dmk: 이 전투만 더하거나 덜기
+		r.dmg_mul = {"1": 0.7, "2": 1.15, "3": 1.15}[id[1]] * ramp * v.get("dmk", 1.0)    # 여럿이 때리므로 한 대는 가볍다
 	for k in v:                                # 따로 적은 값이 막 기본값보다 앞선다
-		r.set(k, v[k])
+		if not k in ["hpk", "dmk"]:
+			r.set(k, v[k])
 	for u in units:
 		r.units.append({"e": u[0], "x": float(u[1]), "y": float(u[2])})
 	save(r, "encounters")
@@ -123,6 +124,29 @@ func _initialize() -> void:
 	item("smoke_vial", "연막 병", "일반", ["shade", "ember"], "아직 다치지 않은 적을 치는 첫 타격의 피해가 60% 늘어난다.", {"first_dmg": 0.6})
 	item("devil_coin", "악마의 동전", "저주", ["curse", "storm"], "직접 공격 피해가 25% 늘지만 방어력이 2 줄어든다.", {"dmg": 0.25, "armor": -2})
 	item("black_candle", "검은 초", "저주", ["curse", "ember"], "타격할 때마다 화상을 1 쌓고 공격력이 1 늘지만, 최대 체력이 6 줄어든다.", {"burn_hit": 1, "atk": 1, "max_hp": -6})
+	# ---- 셋째 묶음: 칼바람 (여럿을 한꺼번에 벤다)
+	item("moon_sickle", "초승달 낫", "희귀", ["gale", "reaper"], "광역: 때릴 때 앞에 있는 다른 적도 25%의 피해로 함께 벤다.", {"cleave": 0.25})
+	item("mill_blade", "부러진 풍차 날개", "일반", ["gale", "storm"], "광역: 타격 7회마다 한 바퀴 돌며 주변의 모든 적에게 50%의 피해를 준다.", {"whirl": 0.5})
+	item("bone_top", "뼈 팽이", "희귀", ["gale", "clock"], "광역: 타격 7회마다 한 바퀴 돌며 30%의 피해로 휩쓴다. 휩쓸기가 2회 빨라진다.", {"whirl": 0.3, "whirl_fast": 2})
+	item("feather_fan", "까마귀 부채", "일반", ["gale", "shade"], "광역: 때릴 때 앞에 있는 다른 적도 15%의 피해로 함께 벤다. 이동 속도가 6% 늘어난다.", {"cleave": 0.15, "speed": 0.06})
+	item("fire_whip", "불타는 채찍", "희귀", ["gale", "ember"], "광역: 때릴 때 앞에 있는 다른 적도 15%의 피해로 함께 벤다. 타격할 때마다 화상을 1 쌓는다.", {"cleave": 0.15, "burn_hit": 1})
+	item("saw_wheel", "톱니바퀴 날", "일반", ["gale", "blood"], "광역: 때릴 때 앞에 있는 다른 적도 20%의 피해로 함께 벤다.", {"cleave": 0.20})
+	item("grave_shovel", "무덤 파는 삽", "일반", ["gale", "grave"], "공격력이 2 늘지만 공격 간격이 5% 길어진다. 광역: 앞에 있는 다른 적도 10%의 피해로 함께 벤다.", {"atk": 2, "interval": 0.05, "cleave": 0.10})
+	item("spiked_flail", "가시 도리깨", "일반", ["gale", "wall"], "방어력이 1 늘어난다. 광역: 때릴 때 앞에 있는 다른 적도 10%의 피해로 함께 벤다.", {"armor": 1, "cleave": 0.10})
+	# ---- 영웅: 시너지마다 하나씩. 하나만으로도 싸우는 방식이 바뀐다
+	item("duke_sword", "피의 대공의 검", "영웅", ["blood", "reaper"], "타격할 때마다 출혈을 2 쌓고, 출혈이 터지는 피해가 30% 늘어난다.", {"bleed_hit": 2, "burst": 0.3})
+	item("plague_beak", "역병 의사의 부리", "영웅", ["plague", "grave"], "타격할 때마다 6초 독을 건다. 광역: 독에 걸린 적이 쓰러지면 독 구름이 퍼져 주변 적에게 피해 5와 6초 독을 준다.", {"poison_hit": 6, "poison_cloud": 5})
+	item("burning_heart", "꺼지지 않는 심장", "영웅", ["ember", "holy"], "타격할 때마다 화상을 1 쌓고 화상 피해가 1 늘어난다. 광역: 불타는 적이 쓰러지면 폭발해 주변 적에게 피해 8과 화상 3을 준다.", {"burn_hit": 1, "burn_dmg": 1, "burn_boom": 8})
+	item("winter_crown", "겨울 여왕의 관", "영웅", ["frost", "storm"], "타격할 때마다 냉기를 1 쌓는다. 광역: 적이 얼어붙을 때 냉기가 터져 주변 적에게 피해 5와 냉기 2를 준다.", {"chill_hit": 1, "ice_burst": 5})
+	item("sky_spear", "하늘을 가른 창", "영웅", ["storm", "reaper"], "광역: 타격 5회마다 벼락이 떨어져 피해 6을 주고 두 명에게 튄다. 이미 벼락이 있으면 그만큼 더해진다.", {"bolt_dmg": 6, "bolt_jump": 2})
+	item("guillotine", "단두대의 날", "영웅", ["reaper", "gale"], "치명타율이 12%p 늘고, 체력 20% 이하인 일반 적은 치명타에 바로 쓰러진다. 광역: 앞에 있는 다른 적도 20%의 피해로 함께 벤다.", {"crit": 0.12, "exec_kill": 0.2, "cleave": 0.20})
+	item("last_bastion", "마지막 성채", "영웅", ["wall", "holy"], "방어력이 2 늘고 전투마다 피해를 8까지 대신 받는 보호막을 두른다. 광역: 방어할 때마다 주변 적에게 방어력만큼 피해를 준다. 재사용 1초.", {"armor": 2, "ward": 8, "block_wave": 1})
+	item("night_veil", "밤의 장막", "영웅", ["shade", "curse"], "이동 속도가 10% 늘고 회피 대기가 20% 줄어든다. 빈틈을 보인 적에게 주는 직접 피해가 40% 늘어난다.", {"speed": 0.10, "dodge_cd": -0.20, "open_dmg": 0.4})
+	item("grand_clock", "멈추지 않는 대시계", "영웅", ["clock", "frost"], "공격 간격이 14% 짧아지고, 타격 6회마다 절반 피해로 한 번 더 친다 (이미 있으면 1회 빨라진다).", {"interval": -0.14, "echo_fast": 1})
+	item("saint_grail", "성녀의 눈물잔", "영웅", ["holy", "blood"], "최대 체력이 8 늘고 전투 중 5초마다 체력 2를 회복한다. 광역: 회복할 때마다 주변 적에게 피해 3 + 회복량을 준다. 재사용 1초.", {"max_hp": 8, "regen": 2, "heal_wave": 1})
+	item("grave_scepter", "묘지기의 왕홀", "영웅", ["grave", "plague"], "적을 쓰러뜨릴 때마다 그 전투 동안 공격력이 1 늘어난다 (최대 6). 광역: 쓰러진 적의 영혼이 터져 주변 적에게 피해 4 + 얻은 공격력만큼을 준다.", {"soul": 1, "soul_boom": 1.0})
+	item("devil_contract", "피로 쓴 계약서", "영웅", ["curse", "clock"], "직접 공격 피해가 35% 늘어난다. 체력이 절반 이하인 동안 25% 더 늘지만, 최대 체력이 6 줄어든다.", {"dmg": 0.35, "low_dmg": 0.25, "max_hp": -6})
+	item("giant_axe", "폭풍 거인의 도끼", "영웅", ["gale", "wall"], "공격력이 1 늘어난다. 광역: 앞에 있는 다른 적도 30%의 피해로 함께 베고, 타격 7회마다 한 바퀴 돌며 주변의 모든 적에게 50%의 피해를 준다.", {"atk": 1, "cleave": 0.30, "whirl": 0.5})
 	# 전설: 거의 나오지 않는다 (RunState.WEIGHT)
 	item("king_weight", "왕의 무게", "전설", ["king"], "이것을 끼면 다른 장비는 모두 힘을 잃는다. 전투 중 적의 공격을 5번 이어서 맞지 않고 넘기면, 그 전투 동안 왕이 된다.", {}, "king", {"turns": 5, "atk": 3.5, "fast": 0.4, "armor": 8, "crit": 0.25, "heal": 15})
 	# ------------------------------------------------ 가호
@@ -168,6 +192,16 @@ func _initialize() -> void:
 		# 사슬 돌리기: 앞을 쓸고 곧바로 뒤를 쓴다. 막을 수 있다
 		{"id": "chain", "name": "사슬 돌리기", "phase": 2, "shape": "seq", "wind": 1.0, "dmg": 9, "rad": 3.3, "ang": 95.0, "open": 1.4, "rest": 0.8, "cd": 0.9, "min": 0.0, "max": 3.0, "w": 0.9, "cue": "sweep",
 			"steps": [{"at": 0.0, "dur": 1.0, "k": "arc", "from": "self"}, {"at": 0.55, "dur": 1.0, "k": "arc", "from": "self", "rot": 180.0}]}])
+	enemy("candle_child", "촛불 아이", {"max_hp": 9, "speed": 2.9, "size": 0.72, "radius": 0.28, "special": "burst",
+		"behavior": "작고 약하지만 떼로 온다. 쓰러지면 그 자리에서 촛농이 터진다.", "danger": "촛농: 쓰러지고 0.9초 뒤 발밑의 원에 피해 {scald}. 곧바로 비켜서야 한다"},
+		[{"id": "scald", "name": "촛농 끼얹기", "shape": "arc", "wind": 0.8, "dmg": 3, "rad": 1.6, "ang": 50.0, "open": 0.9, "rest": 0.5, "cd": 1.3, "min": 0.0, "max": 1.2, "w": 1.0, "cue": "claw"}])
+	enemy("plank_guard", "문짝 든 시종", {"max_hp": 34, "speed": 1.7, "size": 1.05, "radius": 0.5, "special": "shield",
+		"behavior": "떼어 낸 문 뒤에 숨어 다가온다. 직접 공격은 절반만 통한다. 헛치거나 막혀 비틀거릴 때, 또는 기절했을 때 온전히 맞는다.", "danger": "못 몽둥이: 1.1초 뒤 부채꼴로 피해 {club}"},
+		[{"id": "club", "name": "못 몽둥이", "shape": "arc", "wind": 1.1, "dmg": 7, "rad": 2.3, "ang": 60.0, "open": 1.8, "rest": 0.7, "cd": 1.2, "min": 0.0, "max": 1.8, "w": 1.0, "cue": "sweep"}])
+	enemy("bell_ringer", "종 치는 시종", {"max_hp": 24, "speed": 1.6, "size": 1.0, "keep": 6.0, "ranged": true,
+		"behavior": "뒤에서 종을 울려 다친 동료를 일으킨다. 먼저 쓰러뜨리거나 기절시키면 종이 끊긴다.", "danger": "치유의 종: 2초 뒤 다친 동료의 체력을 25% 되돌린다. 붙으면 종으로 후려쳐 피해 {swing}"},
+		[{"id": "mend", "name": "치유의 종", "shape": "chant", "wind": 2.0, "dmg": 0, "rad": 9.0, "heal": 0.25, "bells": [0.6, 1.3, 1.95], "open": 1.2, "cd": 4.5, "min": 0.0, "max": 20.0, "w": 3.0, "cue": "weave"},
+		{"id": "swing", "name": "종 휘두르기", "shape": "arc", "wind": 0.9, "dmg": 5, "rad": 2.0, "ang": 55.0, "open": 1.0, "rest": 0.6, "cd": 1.4, "min": 0.0, "max": 1.5, "w": 1.0, "cue": "sweep"}])
 	# ------------------------------------------------ 적: 2막
 	enemy("knot", "매듭", {"max_hp": 7, "radius": 0.45, "fixed": true, "behavior": "끊으면 실이 풀린다."}, [])
 	enemy("spinner", "실 잣는 아이", {"special": "weaver", "max_hp": 44, "speed": 1.8, "keep": 5.0, "ranged": true, "radius": 0.35,
@@ -201,6 +235,12 @@ func _initialize() -> void:
 		# 거미 내려앉기: 병사 자리로 뛰어내린 뒤 곧바로 주변을 한 번 휩쓴다
 		{"id": "leap", "name": "거미 내려앉기", "phase": 2, "shape": "seq", "wind": 1.3, "dmg": 12, "rad": 2.0, "unblock": true, "open": 1.8, "rest": 0.8, "cd": 1.0, "min": 3.0, "max": 13.0, "w": 0.8, "cue": "slam",
 			"steps": [{"at": 0.0, "dur": 1.3, "k": "circle", "from": "hero", "leap": true}, {"at": 1.32, "dur": 0.8, "k": "circle", "from": "self", "rad": 3.0, "dmg": 8, "unblock": false, "cue": "sweep"}]}])
+	enemy("rag_doll", "누더기 인형", {"max_hp": 13, "speed": 3.1, "size": 0.8, "radius": 0.3,
+		"behavior": "바늘을 들고 떼로 달려든다. 멈칫하는 틈이 짧다.", "danger": "바늘 돌진: 0.8초 뒤 짧게 뛰어들어 피해 {poke}"},
+		[{"id": "poke", "name": "바늘 돌진", "shape": "dash", "wind": 0.8, "dmg": 4, "len": 2.6, "wid": 0.7, "open": 0.9, "rest": 0.5, "cd": 1.4, "min": 0.0, "max": 2.3, "w": 1.0, "cue": "thrust"}])
+	enemy("needler", "바늘 뿌리는 시녀", {"max_hp": 26, "speed": 1.9, "keep": 5.5, "ranged": true,
+		"behavior": "머리의 바늘을 뽑아 부채처럼 뿌린다. 가까이 붙으면 여러 개를 한꺼번에 맞는다.", "danger": "바늘 부채: 1.2초 뒤 다섯 갈래로 날아와 하나마다 피해 {spray}"},
+		[{"id": "spray", "name": "바늘 부채", "shape": "fan", "wind": 1.2, "dmg": 5, "count": 5, "gap": 14.0, "len": 12.0, "wid": 0.35, "open": 0.5, "rest": 0.6, "cd": 2.2, "min": 0.0, "max": 11.0, "w": 1.0, "cue": "sweep"}])
 	# ------------------------------------------------ 적: 3막
 	enemy("hand", "기어다니는 손", {"max_hp": 30, "speed": 3.0, "radius": 0.5, "size": 1.25,
 		"behavior": "악마의 손에서 떨어져 나온 손. 손톱으로 기어와 덮친다. 여럿이 번갈아 뛴다.", "danger": "덮치기: 짧은 직선 0.9초 뒤 뛰어들어 피해 {pounce}"},
@@ -209,6 +249,13 @@ func _initialize() -> void:
 		"behavior": "먼저 버려진 병사. 네 번 맞을 때마다 곧바로 크게 휘둘러 되받아친다.", "danger": "되받아치기: 0.9초 뒤 넓은 부채꼴로 피해 {riposte}"},
 		[{"id": "thrust", "name": "큰 검 찌르기", "shape": "line", "wind": 1.1, "dmg": 10, "len": 4.4, "wid": 1.0, "open": 1.3, "rest": 0.7, "cd": 1.0, "min": 0.0, "max": 3.4, "w": 1.0, "cue": "thrust"},
 		{"id": "riposte", "name": "되받아치기", "shape": "arc", "wind": 0.9, "dmg": 10, "rad": 2.8, "ang": 85.0, "open": 1.2, "rest": 0.6, "cd": 0.8, "min": 0.0, "max": 2.2, "w": 0.6, "cue": "sweep"}])
+	enemy("cinder", "타다 남은 신자", {"max_hp": 32, "speed": 2.2, "size": 1.0, "radius": 0.42,
+		"behavior": "속에서 아직 타고 있다. 내려친 자리에 불이 남아 설 곳이 줄어든다. 쓰러지면 불도 꺼진다.", "danger": "불 내려치기: 원 1.2초 뒤 피해 {smash}, 방어 불가. 그 자리가 2초 동안 탄다"},
+		[{"id": "smash", "name": "불 내려치기", "shape": "circle", "wind": 1.2, "dmg": 7, "rad": 1.5, "unblock": true, "fire": true, "zone": 2.0, "burn": 2, "open": 1.4, "rest": 0.8, "cd": 1.7, "min": 0.0, "max": 3.0, "w": 1.0, "cue": "slam"}])
+	enemy("clerk", "계약 서기", {"max_hp": 28, "speed": 1.8, "size": 1.0, "keep": 6.5, "ranged": true,
+		"behavior": "뒤에서 계약서를 읽어 동료를 재촉한다. 재촉받은 적은 6초 동안 공격이 30% 빨라진다. 먼저 쓰러뜨리는 것이 좋다.", "danger": "재촉: 1.8초 뒤 동료 모두가 빨라진다 · 깃펜: 곧게 날아와 피해 {quill}"},
+		[{"id": "urge", "name": "재촉", "shape": "chant", "wind": 1.8, "dmg": 0, "rad": 9.0, "haste": 6.0, "bells": [0.5, 1.1, 1.7], "open": 1.2, "cd": 4.0, "min": 0.0, "max": 20.0, "w": 2.0, "cue": "weave"},
+		{"id": "quill", "name": "깃펜 던지기", "shape": "bolt", "wind": 1.0, "dmg": 6, "len": 14.0, "wid": 0.35, "open": 0.4, "rest": 0.5, "cd": 1.8, "min": 0.0, "max": 13.0, "w": 1.0, "cue": "thrust"}])
 	# 3막 보스: 1페이지 왼손 -> 2페이지 오른손이 들어온다 -> 3페이지 얼굴까지 내려와 불을 뿜는다. 체력은 하나를 함께 쓴다
 	enemy("contract", "계약의 주인", {"max_hp": 420, "speed": 3.4, "size": 1.0, "radius": 1.5, "boss": true, "special": "all", "reach_max": 1.5, "phases": [0.66, 0.33],
 		"spawns": [{"phase": 2, "e": "contract_r", "x": 3.5, "y": -4.0}, {"phase": 3, "e": "devil_face", "x": 0.0, "y": -5.4}],
@@ -237,23 +284,23 @@ func _initialize() -> void:
 		{"id": "inferno", "name": "불바다", "shape": "seq", "wind": 1.5, "dmg": 9, "unblock": true, "fire": true, "start": 3, "open": 2.0, "rest": 1.2, "cd": 1.2, "min": 0.0, "max": 14.0, "w": 0.8, "cue": "fire",
 			"steps": [{"at": 0.0, "dur": 1.5, "k": "line", "from": "half", "zone": 6.0, "burn": 4}]}])
 	# ------------------------------------------------ 전투 구성
-	enc("a1_1", "틈에서 기어 나온 것", [["lancer", 0, -4.5]])
-	enc("a1_2", "굶주린 무리", [["starved", -3, -4], ["starved", 3, -4], ["crossbow", 0, -6]], {"hp_mul": 1.15, "dmg_mul": 0.8})
-	enc("a1_3", "이 빠진 대열", [["lancer", -2.5, -4], ["starved", 2.5, -4], ["starved", 0, -3], ["crossbow", 3, -6]], {"hp_mul": 1.2})
-	enc("a1_3e", "도살대", [["butcher", 0, -4]], {"elite": true, "elite_note": "피 냄새: 체력이 절반 아래로 떨어지면 공격 준비와 간격이 30% 빨라진다."})
-	enc("a1_4", "사형집행인의 시종들", [["nailer", -2.5, -4.5], ["hammerer", 2.5, -4.5]], {"hp_mul": 1.1, "dmg_mul": 0.9})
+	enc("a1_1", "틈에서 기어 나온 것", [["lancer", 0, -4.5], ["candle_child", -2.5, -4], ["candle_child", 2.5, -4]])
+	enc("a1_2", "굶주린 무리", [["starved", -3, -4], ["starved", 3, -4], ["starved", 0, -3.5], ["candle_child", -1.5, -5], ["candle_child", 1.5, -5], ["crossbow", 0, -6]], {"hpk": 0.95, "dmk": 0.85})
+	enc("a1_3", "이 빠진 대열", [["lancer", -2.5, -4], ["lancer", 2.5, -4], ["starved", 0, -3.5], ["starved", -4, -4.5], ["candle_child", 4, -4.5], ["candle_child", 1.2, -5], ["crossbow", 3, -6]])
+	enc("a1_3e", "도살대", [["butcher", -2, -4], ["butcher", 2, -4], ["starved", -4.5, -4.5], ["starved", 4.5, -4.5], ["candle_child", -1, -5.5], ["candle_child", 1, -5.5], ["candle_child", 0, -3], ["bell_ringer", 0, -6]], {"elite": true, "hpk": 0.75, "dmk": 0.85, "elite_note": "피 냄새: 백정 둘 모두, 체력이 절반 아래로 떨어지면 공격 준비와 간격이 30% 빨라진다."})
+	enc("a1_4", "사형집행인의 시종들", [["nailer", -2.5, -4.5], ["hammerer", 2.5, -4.5], ["plank_guard", 0, -3.5], ["candle_child", -4, -4], ["candle_child", 4, -4], ["bell_ringer", 0, -6]], {"hpk": 0.95, "dmk": 0.8})
 	enc("a1_boss", "못 박는 자", [["executioner", 0, -4.5]], {"boss": true, "hp_mul": 1.2, "dmg_mul": 1.05})
-	enc("a2_1", "붉은 실", [["spinner", 0, -5.5], ["lancer", -2.5, -4], ["lancer", 2.5, -4]])
-	enc("a2_2", "바느질방", [["maid", -3, -4.5], ["maid", 3, -4.5], ["crossbow", 0, -6]])
-	enc("a2_3", "꿰맨 무리", [["maid", 0, -4], ["starved", -3, -4], ["starved", 3, -4], ["spinner", 0, -6]])
-	enc("a2_3e", "매듭방", [["knotter", 0, -4.5]], {"elite": true, "elite_note": "실타래 껍질: 매듭이 살아 있는 동안 받는 피해가 절반이 된다."})
-	enc("a2_4", "과부의 심부름꾼", [["spinner", -2.5, -5], ["maid", 2.5, -4.5], ["maid", 0, -5.5]])
+	enc("a2_1", "붉은 실", [["spinner", 0, -5.5], ["lancer", -2.5, -4], ["lancer", 2.5, -4], ["rag_doll", -4, -4.5], ["rag_doll", 4, -4.5], ["rag_doll", 0, -3.5]])
+	enc("a2_2", "바느질방", [["maid", -3, -4.5], ["maid", 3, -4.5], ["rag_doll", -1.2, -3.5], ["rag_doll", 1.2, -3.5], ["needler", 0, -6], ["crossbow", 3, -6]], {"hpk": 0.95, "dmk": 0.85})
+	enc("a2_3", "꿰맨 무리", [["maid", 0, -4], ["plank_guard", 0, -3], ["starved", -3, -4], ["starved", 3, -4], ["rag_doll", -4.5, -4.5], ["rag_doll", 4.5, -4.5], ["spinner", -2, -6], ["bell_ringer", 2, -6]])
+	enc("a2_3e", "매듭방", [["knotter", -2.2, -4.5], ["knotter", 2.2, -4.5], ["rag_doll", -4.5, -4], ["rag_doll", 4.5, -4], ["rag_doll", -1, -3], ["rag_doll", 1, -3], ["maid", 0, -5.5], ["needler", 0, -6.2]], {"elite": true, "hpk": 0.8, "dmk": 0.9, "elite_note": "실타래 껍질: 늙은이 둘이 번갈아 실을 친다. 제 매듭이 살아 있는 동안 받는 피해가 절반이 된다."})
+	enc("a2_4", "과부의 심부름꾼", [["spinner", -2.5, -5], ["maid", 2.5, -4.5], ["maid", 0, -5.5], ["plank_guard", 0, -3.5], ["rag_doll", -4, -4], ["rag_doll", 4, -4], ["needler", 2, -6]])
 	enc("a2_boss", "실을 꿰는 과부", [["widow", 0, -4.5]], {"boss": true, "hp_mul": 1.4, "dmg_mul": 1.15})
-	enc("a3_1", "다시 울리는 종", [["hammerer", -2.5, -4.5], ["nailer", 2.5, -4.5], ["spinner", 0, -6]])
-	enc("a3_2", "손버릇", [["hand", -3, -4], ["hand", 3, -4], ["hand", 0, -5.5]])
-	enc("a3_3", "버릇 나쁜 손들", [["hand", -2.5, -4], ["hand", 2.5, -4], ["crossbow", -3, -6], ["crossbow", 3, -6]])
-	enc("a3_3e", "먼저 온 병사", [["armor", 0, -4.5]], {"elite": true, "elite_note": "되갚음: 네 번 맞을 때마다 곧바로 넓게 되받아친다."})
-	enc("a3_4", "손가락과 망치", [["hand", -3, -4.5], ["hammerer", 0, -5], ["maid", 3, -4.5]])
+	enc("a3_1", "다시 울리는 종", [["hammerer", -2.5, -4.5], ["nailer", 2.5, -4.5], ["plank_guard", 0, -3.5], ["cinder", -4.5, -4], ["rag_doll", 4.5, -4], ["rag_doll", 3.5, -5.5], ["spinner", -2, -6], ["bell_ringer", 2, -6]], {"hpk": 0.85, "dmk": 0.8})
+	enc("a3_2", "손버릇", [["hand", -3, -4], ["hand", 3, -4], ["hand", 0, -5.5], ["hand", -5, -5], ["hand", 5, -5], ["cinder", 0, -3.5], ["clerk", 0, -6.2]])
+	enc("a3_3", "버릇 나쁜 손들", [["hand", -2.5, -4], ["hand", 2.5, -4], ["hand", 0, -3.5], ["cinder", -4.5, -4.5], ["cinder", 4.5, -4.5], ["crossbow", -3, -6], ["crossbow", 3, -6], ["clerk", 0, -6.2]])
+	enc("a3_3e", "먼저 온 병사들", [["armor", -2.2, -4.5], ["armor", 2.2, -4.5], ["hand", -4.5, -4], ["hand", 4.5, -4], ["hand", 0, -3.5], ["cinder", -1, -5.5], ["cinder", 1, -5.5], ["needler", 3.5, -6], ["clerk", -3.5, -6]], {"elite": true, "hpk": 0.8, "dmk": 0.9, "elite_note": "되갚음: 병사 둘 모두, 네 번 맞을 때마다 곧바로 넓게 되받아친다."})
+	enc("a3_4", "손가락과 망치", [["hand", -3, -4.5], ["hand", 3, -4.5], ["hand", 0, -3.5], ["hammerer", 0, -5], ["maid", -4.5, -5], ["maid", 4.5, -5], ["needler", 2, -6], ["clerk", -2, -6]])
 	enc("a3_boss", "계약의 주인", [["contract", 0, -4.0]], {"boss": true, "hp_mul": 1.6, "dmg_mul": 1.15})
 	print("DATA OK")
 	quit()

@@ -2,7 +2,7 @@ class_name Hud
 extends CanvasLayer
 ## 화면 글자와 버튼. 규칙은 RunState 에, 진행은 main.gd 에 있고 여기서는 보여 주고 눌린 것만 전한다.
 
-const RARITY := {"일반": Color(0.78, 0.74, 0.66), "희귀": Color(0.45, 0.72, 1.0), "저주": Color(0.86, 0.35, 0.75), "전설": Color(1.0, 0.66, 0.1)}
+const RARITY := {"일반": Color(0.78, 0.74, 0.66), "희귀": Color(0.45, 0.72, 1.0), "영웅": Color(0.68, 0.45, 1.0), "저주": Color(0.86, 0.3, 0.45), "전설": Color(1.0, 0.66, 0.1)}
 const INK := Color(0.93, 0.88, 0.79)
 const DIM := Color(0.66, 0.60, 0.52)
 const GOLD := Color(1.0, 0.76, 0.38)
@@ -542,6 +542,8 @@ func _enemy_row(id: String, n: int, enc: EncounterDef, small := false) -> void:
 		v.add_child(_label(d.behavior, 14, DIM, null, true))
 	v.add_child(_label("위험 | " + enc.danger_text(d), 14, BAD, null, true))
 	h.add_child(v)
+	h.tooltip_text = d.behavior
+	h.mouse_filter = Control.MOUSE_FILTER_PASS
 	side_box.add_child(h)
 
 
@@ -549,8 +551,8 @@ func _enemies(enc: EncounterDef, small := false) -> void:
 	var cnt := {}
 	for u in enc.units:
 		cnt[u["e"]] = int(cnt.get(u["e"], 0)) + 1
-	for k in cnt:
-		_enemy_row(k, cnt[k], enc, small)
+	for k in cnt:                              # 종류가 많으면 작은 줄로 (설명은 마우스를 올리면)
+		_enemy_row(k, cnt[k], enc, small or cnt.size() > 2)
 	if enc.elite_note != "":
 		side_box.add_child(_label("정예 | " + enc.elite_note, 14, Color(1, 0.7, 0.35), null, true))
 
@@ -572,7 +574,7 @@ func _next_info() -> void:                     # 장비를 고르는 동안에�
 
 
 const TACTIC_TEXT := {
-	"charge": "이동 빠름 · 공격 간격 조금 짧음 · 방어 보통 · 구르기 없음\n적마다 첫 타에 출혈 3초와 독 6초를 묻힌다. 독에 걸린 적은 공격이 20% 약해진다. 큰 공격은 걸어서 피한다.",
+	"charge": "이동 빠름 · 공격 간격 조금 짧음 · 방어 보통 · 구르기 없음\n적마다 첫 타에 출혈 3과 독 6초를 묻힌다. 독에 걸린 적은 공격이 20% 약해진다. 때릴 때 앞에 있는 다른 적도 30%의 피해로 함께 벤다. 큰 공격은 걸어서 피한다.",
 	"guard": "이동 조금 느림 · 공격 간격 길다 · 방어 +1 · 구르기 없음\n정면 공격은 방패로 막는다. 튕겨낸 뒤 첫 공격은 적을 0.5초 기절시키고, 기절한 적에게는 치명타 확률 +20%.",
 	"hunt": "이동·회피 빠름 · 공격 간격 조금 짧음 · 공격력 15% 낮음 · 방어 -1 · 구르기 가능\n쏘는 적부터 쫓고, 다음은 체력이 적은 적. 둘러싸이면 굴러서 빠진다. 공격에 붙는 장비와 잘 맞는다.",
 }
@@ -600,7 +602,8 @@ func _prep() -> void:
 	_line()
 	if not enc.boss:
 		side_box.add_child(_label("전술  " + RunState.TACTICS[r.tactic], 16, GOLD, f_bold))
-		side_box.add_child(_label(TACTIC_TEXT[r.tactic], 14, DIM, null, true))
+		if enc.units.map(func(u): return u["e"]).reduce(func(a, u): return a if u in a else a + [u], []).size() < 5:      # 적의 종류가 많으면 자리를 양보한다
+			side_box.add_child(_label(TACTIC_TEXT[r.tactic], 14, DIM, null, true))
 	else:
 		if r.hp < r.max_hp() * 0.6:
 			side_box.add_child(_label("들어갈 때 체력이 %d까지 회복된다." % ceili(r.max_hp() * 0.6), 14, GOOD, null, true))
@@ -720,7 +723,7 @@ func _pending() -> void:
 
 func _boon() -> void:
 	var r: RunState = m.run
-	_head("가호", "하나를 고른다. 장비 칸을 쓰지 않고 이번 판이 끝날 때까지 이어진다.")
+	_head("가호", "하나를 고르면 탁자의 초 하나가 같은 색으로 켜진다. 한 판에 %d개까지 고른다 (지금 %d / %d)." % [RunState.BOON_MAX, r.boons.size(), RunState.BOON_MAX])
 	if r.stage >= 5:
 		side_box.add_child(_label("영혼 조각 +%d   체력 완전 회복" % r.last_gain, 15, Color(0.62, 0.86, 1.0), f_bold))
 	for i in r.boon_offer.size():
@@ -1125,6 +1128,8 @@ func _marks(p: Vector2, u: Fight.Unit, f: Fight, size: int) -> void:
 		out.append(["독", Color(0.5, 0.9, 0.25)])
 	if u.burn > 0:
 		out.append(["%d" % u.burn, Color(1, 0.6, 0.15)])
+	if u.fast > 0.0:
+		out.append(["재촉", Color(1, 0.4, 0.25)])
 	if u.ice > 0.0:
 		out.append(["빙결", Color(0.6, 0.88, 1)])
 	elif u.chill > 0:

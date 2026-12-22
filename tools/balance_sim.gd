@@ -112,7 +112,7 @@ func _initialize() -> void:
 							var g := run_fight(rs, q)
 							rec("%s %s" % [id, q], g.result == 1, g.time, h0 - g.hp)
 					for q in f.stats["taken"]:
-						taken[q] = int(taken.get(q, 0)) + int(f.stats["taken"][q])
+						taken[id[1] + q] = int(taken.get(id[1] + q, 0)) + int(f.stats["taken"][q])
 					rs.finish_fight(f.result == 1, f.hp)
 				"loot":
 					if rs.loot.is_empty():

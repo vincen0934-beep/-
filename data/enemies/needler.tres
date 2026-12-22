@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_def.gd" id="1_fjs1e"]
+
+[resource]
+script = ExtResource("1_fjs1e")
+id = "needler"
+name = "바늘 뿌리는 시녀"
+model = "needler"
+max_hp = 26
+speed = 1.9
+keep = 5.5
+ranged = true
+behavior = "머리의 바늘을 뽑아 부채처럼 뿌린다. 가까이 붙으면 여러 개를 한꺼번에 맞는다."
+danger = "바늘 부채: 1.2초 뒤 다섯 갈래로 날아와 하나마다 피해 {spray}"
+attacks = Array[Dictionary]([{
+"cd": 2.2,
+"count": 5,
+"cue": "sweep",
+"dmg": 5,
+"gap": 14.0,
+"id": "spray",
+"len": 12.0,
+"max": 11.0,
+"min": 0.0,
+"name": "바늘 부채",
+"open": 0.5,
+"rest": 0.6,
+"shape": "fan",
+"w": 1.0,
+"wid": 0.35,
+"wind": 1.2
+}])

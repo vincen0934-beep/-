@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_05a2e"]
+
+[resource]
+script = ExtResource("1_05a2e")
+id = "winter_crown"
+name = "겨울 여왕의 관"
+rarity = "영웅"
+price = 24
+desc = "타격할 때마다 냉기를 1 쌓는다. 광역: 적이 얼어붙을 때 냉기가 터져 주변 적에게 피해 5와 냉기 2를 준다."
+traits = Array[String](["frost", "storm"])
+mods = {
+"chill_hit": 1,
+"ice_burst": 5
+}

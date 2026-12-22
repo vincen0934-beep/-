@@ -13,7 +13,7 @@ const SKIP_SHARDS := 4
 const PACT_SHARDS := 10                   # 눈을 내주면 받는 영혼 조각
 const TACTICS := {"charge": "돌격", "guard": "수비", "hunt": "사냥"}
 ## 나올 확률의 무게. 전설은 한 판에 볼까 말까 하다
-const WEIGHT := {"일반": 1.0, "희귀": 0.55, "저주": 0.4, "전설": 0.02}
+const WEIGHT := {"일반": 1.0, "희귀": 0.55, "저주": 0.4, "영웅": 0.25, "전설": 0.02}
 const KING := "king_weight"
 ## 장비, 시너지, 숨은 조합이 mods 로 더하는 특별한 수치 (모두 0 에서 시작해 더해진다. 쓰는 곳은 scripts/combat/fight.gd)
 const EXTRA := {
@@ -25,7 +25,9 @@ const EXTRA := {
 	"crit_mul": 0.0, "exec_kill": 0.0, "first_dmg": 0.0, "open_dmg": 0.0, "open_crit": 0.0,     # 마무리와 빈틈 (exec_kill 은 큰 쪽 하나)
 	"ward": 0, "block_wave": 0, "echo_fast": 0, "start_fast": 0.0,                              # 보호막, 방패 파동, 태엽
 	"regen": 0, "heal_add": 0, "heal_kill": 0, "revive": 0,                                     # 회복
-	"soul": 0, "soul_start": 0, "low_dmg": 0.0, "low_fast": 0.0}                                # 묘지, 저주
+	"soul": 0, "soul_start": 0, "low_dmg": 0.0, "low_fast": 0.0,
+	"cleave": 0.0, "cleave_fx": 0, "whirl": 0.0, "whirl_fast": 0,                               # 칼바람: 함께 베기, 효과 번짐, 휩쓸기, 빨라짐
+	"poison_cloud": 0, "soul_boom": 0.0, "ice_burst": 0, "heal_wave": 0}                                # 묘지, 저주
 ## 숨은 조합: 두 장비를 모두 갖고 있으면 (장비 칸이든 보관함이든) 켜진다. 게임 어디에도 힌트를 적지 않는다.
 ## 켜지는 순간 처음 이름이 드러난다. mods 는 위의 수치, fx 는 효과를 통째로 바꾼다.
 const SETS := [
@@ -61,7 +63,7 @@ var hp := 40
 var shards := 0
 var equip: Array = []                      # 장비 이름 8칸 ("" = 빈칸)
 var store: Array = []                      # 보관함 4칸
-var boons: Array = []
+var boons: Array = []                      # 한 판에 BOON_MAX개까지
 var act := 1
 var stage := 1                             # 1~4 일반전, 5 보스
 var phase := "prep"                        # prep fight loot shop boon pact pact_item boss_prep boss act_end dead ending done
@@ -342,8 +344,11 @@ func finish_fight(won: bool, hp_left: int, killer := "") -> bool:
 		hp = max_hp()
 		last_gain = 15
 		shards += last_gain
-		_offer_boons()
-		phase = "boon"
+		if boons.size() < BOON_MAX:
+			_offer_boons()
+			phase = "boon"
+		else:
+			_after_boon()
 		return true
 	last_heal = ceili(max_hp() * 0.15) + (5 if boons.has("mercy") else 0)
 	last_heal = mini(last_heal, max_hp() - hp)
@@ -363,27 +368,27 @@ func _draw(n: int, rare := false, only := "") -> Array:
 			pool.append(id)
 	var out := []
 	if rare:
-		var r := pool.filter(func(x): return DB.item(x).rarity in ["희귀", "저주"])
-		if not r.is_empty():
-			out.append(r[rng.randi() % r.size()])
+		out.append_array(_pick(pool.filter(func(x): return DB.item(x).rarity in ["희귀", "저주", "영웅"])))
 	while out.size() < n:
-		var rest := pool.filter(func(x): return not out.has(x))
-		if rest.is_empty():
+		var got := _pick(pool.filter(func(x): return not out.has(x)))
+		if got.is_empty():
 			break
-		var total := 0.0
-		for x in rest:
-			total += WEIGHT[DB.item(x).rarity]
-		var k := rng.randf() * total
-		var pick: String = rest[-1]
-		for x in rest:
-			k -= WEIGHT[DB.item(x).rarity]
-			if k <= 0.0:
-				pick = x
-				break
-		out.append(pick)
+		out.append_array(got)
 	for x in out:
 		seen_items[x] = true
 	return out
+
+
+func _pick(rest: Array) -> Array:             # 등급의 무게에 따라 하나 (없으면 빈 목록)
+	var total := 0.0
+	for x in rest:
+		total += WEIGHT[DB.item(x).rarity]
+	var k := rng.randf() * total
+	for x in rest:
+		k -= WEIGHT[DB.item(x).rarity]
+		if k <= 0.0:
+			return [x]
+	return rest.slice(-1)
 
 
 func take_loot(i: int) -> bool:
@@ -409,8 +414,11 @@ func _leave_loot() -> void:
 	loot = []
 	match stage:
 		2:
-			_offer_boons()
-			phase = "boon"
+			if boons.size() < BOON_MAX:
+				_offer_boons()
+				phase = "boon"
+			else:
+				_after_boon()
 		4:
 			_open_shop()
 		_:
@@ -427,13 +435,18 @@ func _offer_boons() -> void:
 
 
 func take_boon(i: int) -> bool:
-	if phase != "boon" or i < 0 or i >= boon_offer.size():
+	if phase != "boon" or i < 0 or i >= boon_offer.size() or boons.size() >= BOON_MAX:
 		return false
 	var b: String = boon_offer[i]
 	boons.append(b)
 	boon_offer = []
 	if b == "love":
 		hp = mini(hp + 10, max_hp())
+	_after_boon()
+	return true
+
+
+func _after_boon() -> void:
 	if stage >= 5:                             # 보스를 이긴 뒤: 다음 막
 		act += 1
 		stage = 1
@@ -444,7 +457,6 @@ func take_boon(i: int) -> bool:
 		phase = "prep"
 	else:
 		_open_shop()
-	return true
 
 
 func _open_shop() -> void:
@@ -547,6 +559,7 @@ func _leave_pact() -> void:
 
 
 # ================================================================ 저장
+const BOON_MAX := 3                         # 한 판에 고를 수 있는 가호. 탁자 앞의 초도 이만큼 서 있다
 const KEYS := ["name", "seed_value", "hp", "shards", "equip", "store", "boons", "act", "stage", "phase", "tactic", "elite", "loot", "pending",
 	"pending_from", "boon_offer", "shop", "healed", "rerolls", "pact", "pact_done", "last_gain", "last_heal", "wins", "seen_items", "killed_by", "duos"]
 

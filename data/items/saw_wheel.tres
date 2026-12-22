@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_y0nj6"]
+
+[resource]
+script = ExtResource("1_y0nj6")
+id = "saw_wheel"
+name = "톱니바퀴 날"
+desc = "광역: 때릴 때 앞에 있는 다른 적도 20%의 피해로 함께 벤다."
+traits = Array[String](["gale", "blood"])
+mods = {
+"cleave": 0.2
+}

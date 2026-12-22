@@ -7,10 +7,39 @@ script = ExtResource("1_p7lsk")
 id = "a1_3e"
 title = "도살대"
 elite = true
-elite_note = "피 냄새: 체력이 절반 아래로 떨어지면 공격 준비와 간격이 30% 빨라진다."
+elite_note = "피 냄새: 백정 둘 모두, 체력이 절반 아래로 떨어지면 공격 준비와 간격이 30% 빨라진다."
 units = Array[Dictionary]([{
 "e": "butcher",
-"x": 0.0,
+"x": -2.0,
 "y": -4.0
+}, {
+"e": "butcher",
+"x": 2.0,
+"y": -4.0
+}, {
+"e": "starved",
+"x": -4.5,
+"y": -4.5
+}, {
+"e": "starved",
+"x": 4.5,
+"y": -4.5
+}, {
+"e": "candle_child",
+"x": -1.0,
+"y": -5.5
+}, {
+"e": "candle_child",
+"x": 1.0,
+"y": -5.5
+}, {
+"e": "candle_child",
+"x": 0.0,
+"y": -3.0
+}, {
+"e": "bell_ringer",
+"x": 0.0,
+"y": -6.0
 }])
-hp_mul = 1.05
+hp_mul = 0.8999999999999999
+dmg_mul = 0.595

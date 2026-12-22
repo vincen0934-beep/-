@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_mog6i"]
+
+[resource]
+script = ExtResource("1_mog6i")
+id = "plague_beak"
+name = "역병 의사의 부리"
+rarity = "영웅"
+price = 24
+desc = "타격할 때마다 6초 독을 건다. 광역: 독에 걸린 적이 쓰러지면 독 구름이 퍼져 주변 적에게 피해 5와 6초 독을 준다."
+traits = Array[String](["plague", "grave"])
+mods = {
+"poison_cloud": 5,
+"poison_hit": 6
+}

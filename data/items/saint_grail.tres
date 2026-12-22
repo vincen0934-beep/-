@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_3tkuy"]
+
+[resource]
+script = ExtResource("1_3tkuy")
+id = "saint_grail"
+name = "성녀의 눈물잔"
+rarity = "영웅"
+price = 24
+desc = "최대 체력이 8 늘고 전투 중 5초마다 체력 2를 회복한다. 광역: 회복할 때마다 주변 적에게 피해 3 + 회복량을 준다. 재사용 1초."
+traits = Array[String](["holy", "blood"])
+mods = {
+"heal_wave": 1,
+"max_hp": 8,
+"regen": 2
+}

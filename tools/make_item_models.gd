@@ -1,6 +1,6 @@
 extends SceneTree
 ## 둘째 묶음 장비의 모형을 만들어 models/items/<이름>.glb 로 저장한다 (Blender 없이 Godot 만으로).
-## godot --headless --path . -s res://tools/make_item_models.gd     그다음 --import, tools/make_item_icons.gd 로 그림을 찍는다
+## godot --headless --path . -s res://tools/make_item_models.gd [-- 이름...]     그다음 --import, tools/make_item_icons.gd 로 그림을 찍는다
 ## 크기는 약 1, 위쪽이 +Y, 보는 쪽이 +Z.
 
 const TAU16 := TAU / 16.0
@@ -158,6 +158,259 @@ func skull(p: Vector3, k := 1.0) -> void:
 
 func build(id: String) -> void:
 	match id:
+		"duke_sword":
+			box("steel", Vector3(0, 0.3, 0), Vector3(0.17, 1.0, 0.035))
+			cone("steel", Vector3(0, 0.79, 0), Vector3(0, 1.0, 0), 0.085, 0.002, 4)
+			box("blood", Vector3(0, 0.34, 0), Vector3(0.05, 0.92, 0.045))
+			for s in [-1.0, 1.0]:
+				tube("gold", [Vector3(0, -0.2, 0), Vector3(s * 0.2, -0.18, 0), Vector3(s * 0.33, -0.08, 0), Vector3(s * 0.36, 0.06, 0)], 0.045, 0.012)
+				for i in 3:
+					cone("steel", Vector3(s * 0.07, 0.05 + i * 0.22, 0), Vector3(s * 0.17, 0.12 + i * 0.22, 0), 0.04, 0.003, 4)
+			ball("blood", Vector3(0, -0.2, 0.04), 0.075)
+			cone("dark", Vector3(0, -0.24, 0), Vector3(0, -0.56, 0), 0.038, 0.044)
+			ball("gold", Vector3(0, -0.61, 0), 0.075)
+		"plague_beak":
+			ball("dark", Vector3(0, 0.15, -0.05), 0.36, Vector3(0.95, 1.1, 0.95))
+			tube("linen", [Vector3(0, 0.12, 0.2), Vector3(0, 0.05, 0.5), Vector3(0, -0.12, 0.78), Vector3(0, -0.34, 0.95)], 0.2, 0.012)
+			for s in [-1.0, 1.0]:
+				ring("brass", Vector3(s * 0.17, 0.27, 0.24), 0.095, 0.026, Vector3(PI / 2 - 0.15, 0, -s * 0.5))
+				ball("spark" if s > 9 else "moss", Vector3(s * 0.17, 0.27, 0.235), 0.085, Vector3(1, 1, 0.5))
+				for i in 4:
+					ball("brass", Vector3(s * (0.19 - i * 0.025), 0.06 - i * 0.03, 0.27 + i * 0.13), 0.02)
+			lathe("dark", [[0.62, 0.42], [0.6, 0.45], [0.3, 0.47], [0.28, 0.78], [0.0, 0.8]], Vector3(0, 0, -0.05))
+			ring("red", Vector3(0, 0.5, -0.05), 0.3, 0.03)
+		"burning_heart":
+			ball("blood", Vector3(-0.15, 0.08, 0), 0.3, Vector3(1, 1.1, 0.8))
+			ball("blood", Vector3(0.17, 0.05, 0), 0.27, Vector3(1, 1.1, 0.8))
+			lathe("blood", [[0.02, -0.55], [0.2, -0.36], [0.38, -0.1], [0.4, 0.02]])
+			tube("red", [Vector3(-0.08, 0.3, 0), Vector3(-0.1, 0.5, 0), Vector3(0.02, 0.62, 0)], 0.075, 0.06)
+			tube("red", [Vector3(0.12, 0.28, 0), Vector3(0.2, 0.46, 0)], 0.06, 0.05)
+			for q in [[Vector3(-0.1, -0.1, 0.3), Vector3(0.1, 0.12, 0.3)], [Vector3(0.1, 0.12, 0.29), Vector3(0.02, -0.3, 0.25)], [Vector3(-0.3, 0.12, 0.22), Vector3(-0.1, -0.1, 0.3)]]:
+				tube("flame", q, 0.022, 0.012)
+			flame(Vector3(-0.1, 0.36, 0), 1.3)
+			flame(Vector3(0.22, 0.3, 0.02), 0.95)
+			flame(Vector3(-0.32, 0.2, 0), 0.8)
+		"winter_crown":
+			ring("steel", Vector3(0, -0.2, 0), 0.44, 0.045)
+			ring("snow", Vector3(0, -0.12, 0), 0.44, 0.035)
+			for i in 10:
+				var a := TAU * i / 10.0
+				var h := 0.75 if i % 2 == 0 else 0.42
+				var d := Vector3(cos(a), 0, sin(a))
+				cone("ice", d * 0.44 + Vector3(0, -0.18, 0), d * 0.55 + Vector3(0, h - 0.18, 0), 0.085, 0.003, 5)
+				cone("snow", d * 0.45 + Vector3(0, -0.18, 0), d.rotated(Vector3.UP, 0.2) * 0.56 + Vector3(0, h * 0.45 - 0.18, 0), 0.045, 0.002, 5)
+			ball("spark", Vector3(0, -0.14, 0.47), 0.085)
+		"sky_spear":
+			cone("dark", Vector3(-0.55, -0.75, 0), Vector3(0.25, 0.35, 0), 0.032, 0.036)
+			var d := Vector3(0.8, 1.1, 0).normalized()
+			var o := Vector3(0.25, 0.35, 0)
+			cone("steel", o, o + d * 0.18, 0.05, 0.13, 4)
+			cone("steel", o + d * 0.18, o + d * 0.72, 0.13, 0.002, 4)
+			ring("gold", o, 0.06, 0.03, Vector3(0, 0, -0.63))
+			for s in [-1.0, 1.0]:
+				var n := d.rotated(Vector3.BACK, s * PI / 2)
+				tube("spark", [o + n * 0.05, o + n * 0.22 + d * 0.12, o + n * 0.14 + d * 0.24, o + n * 0.3 + d * 0.42], 0.035, 0.006)
+				tube("spark", [o - d * 0.3 + n * 0.04, o - d * 0.42 + n * 0.14, o - d * 0.5 + n * 0.06, o - d * 0.68 + n * 0.13], 0.022, 0.005)
+		"guillotine":
+			var st := SurfaceTool.new()               # 비스듬한 날
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var f := [Vector3(-0.42, 0.42, 0.03), Vector3(0.42, 0.42, 0.03), Vector3(0.42, -0.1, 0.03), Vector3(-0.42, -0.5, 0.03)]
+			for t in [0, 1, 2, 0, 2, 3]:
+				st.add_vertex(f[t])
+			for t in [0, 2, 1, 0, 3, 2]:
+				st.add_vertex(f[t] * Vector3(1, 1, -1))
+			for i in 4:
+				var a: Vector3 = f[i]
+				var b: Vector3 = f[(i + 1) % 4]
+				for v in [a, a * Vector3(1, 1, -1), b, b, a * Vector3(1, 1, -1), b * Vector3(1, 1, -1)]:
+					st.add_vertex(v)
+			st.generate_normals()
+			add(st.commit(), "steel")
+			tube("blood", [Vector3(-0.41, -0.48, 0.012), Vector3(0.41, -0.09, 0.012)], 0.035)
+			for i in 4:
+				cone("blood", Vector3(-0.32 + i * 0.17, -0.42 + i * 0.08, 0.03), Vector3(-0.32 + i * 0.17, -0.58 + i * 0.09, 0.03), 0.026, 0.012)
+			box("wood", Vector3(0, 0.5, 0), Vector3(1.0, 0.2, 0.15))
+			for x in [-0.3, 0.3]:
+				ball("iron", Vector3(x, 0.5, 0.08), 0.045)
+			tube("linen", [Vector3(-0.1, 0.58, 0), Vector3(-0.07, 0.74, 0), Vector3(0.07, 0.74, 0), Vector3(0.1, 0.58, 0)], 0.028)
+		"last_bastion":
+			for i in 5:
+				box("iron" if i % 2 else "steel", Vector3(-0.36 + i * 0.18, 0.0 - 0.03 * absi(i - 2), -0.03 * absi(i - 2)), Vector3(0.175, 1.15, 0.07), Vector3(0, (i - 2) * 0.12, 0))
+				if i % 2 == 0:                    # 성벽의 총안
+					box("steel", Vector3(-0.36 + i * 0.18, 0.64 - 0.03 * absi(i - 2), -0.03 * absi(i - 2)), Vector3(0.175, 0.16, 0.07), Vector3(0, (i - 2) * 0.12, 0))
+			for y in [-0.36, 0.36]:
+				box("gold", Vector3(0, y, 0.045), Vector3(0.9, 0.07, 0.04))
+			lathe("gold", [[0.0, 0.0], [0.17, 0.0], [0.13, 0.06], [0.0, 0.09]], Vector3.ZERO)
+			box("gold", Vector3(0, 0, 0.06), Vector3(0.1, 0.5, 0.05))
+			box("gold", Vector3(0, 0.06, 0.06), Vector3(0.36, 0.1, 0.05))
+			ball("spark", Vector3(0, 0.06, 0.1), 0.06)
+		"night_veil":
+			for i in 13:
+				var a := -2.5 + i * 0.42
+				var w := 0.055 * sin(i * 2.1)
+				tube("veil" if i % 2 else "dark", [Vector3(cos(a) * 0.12, 0.6, sin(a) * 0.1), Vector3(cos(a) * 0.3, 0.38, sin(a) * 0.22), Vector3(cos(a) * (0.34 + w), 0.0, sin(a) * 0.27), Vector3(cos(a) * (0.5 + w), -0.62 + 0.05 * (i % 3), sin(a) * 0.38)], 0.09, 0.1)
+			ball("dark", Vector3(0, 0.55, -0.02), 0.2, Vector3(1.1, 1.05, 0.95))
+			for i in 9:
+				var a := 0.1 + i * 0.37
+				ball("snow", Vector3(cos(a) * (0.42 + 0.03 * (i % 3)), -0.05 - 0.1 * (i % 5), sin(a) * 0.36 + 0.03), 0.022)
+			ring("steel", Vector3(0, 0.4, 0.27), 0.06, 0.02, Vector3(PI / 2, 0, 0))
+			ball("spark", Vector3(0, 0.4, 0.28), 0.045)
+		"grand_clock":
+			box("wood", Vector3(0, -0.1, 0), Vector3(0.52, 1.1, 0.28))
+			box("dark", Vector3(0, -0.24, 0.13), Vector3(0.32, 0.6, 0.05))
+			box("wood", Vector3(0, -0.68, 0), Vector3(0.64, 0.12, 0.36))
+			box("wood", Vector3(0, 0.47, 0), Vector3(0.64, 0.08, 0.36))
+			cone("wood", Vector3(0, 0.5, 0), Vector3(0, 0.76, 0), 0.32, 0.02, 4)
+			cone("linen", Vector3(0, 0.24, 0.13), Vector3(0, 0.24, 0.17), 0.2, 0.2, 24)
+			ring("gold", Vector3(0, 0.24, 0.17), 0.21, 0.025, Vector3(PI / 2, 0, 0))
+			for i in 12:
+				var a := TAU * i / 12.0
+				box("dark", Vector3(cos(a) * 0.16, 0.24 + sin(a) * 0.16, 0.175), Vector3(0.035, 0.012, 0.01), Vector3(0, 0, a))
+			box("red", Vector3(0.03, 0.29, 0.182), Vector3(0.02, 0.15, 0.012), Vector3(0, 0, -0.5))
+			box("red", Vector3(-0.04, 0.255, 0.182), Vector3(0.1, 0.02, 0.012), Vector3(0, 0, -0.3))
+			tube("gold", [Vector3(0, -0.02, 0.17), Vector3(0.07, -0.4, 0.17)], 0.014)
+			cone("gold", Vector3(0.07, -0.42, 0.155), Vector3(0.07, -0.42, 0.195), 0.09, 0.09, 18)
+		"saint_grail":
+			lathe("gold", [[0.0, -0.62], [0.32, -0.6], [0.3, -0.54], [0.08, -0.46], [0.055, -0.28], [0.1, -0.22], [0.055, -0.16], [0.12, -0.06], [0.36, 0.1], [0.43, 0.36], [0.44, 0.5], [0.41, 0.5], [0.39, 0.34], [0.0, 0.32]])
+			lathe("ice", [[0.0, 0.43], [0.41, 0.42]])
+			ring("snow", Vector3(0, 0.5, 0), 0.43, 0.022)
+			for i in 6:
+				var a := TAU * i / 6.0
+				ball("spark" if i % 2 else "blood", Vector3(cos(a) * 0.41, 0.24, sin(a) * 0.41), 0.045)
+			for q in [[Vector3(0.34, 0.5, 0.3), 0.07], [Vector3(0.4, 0.2, 0.27), 0.055]]:      # 넘쳐 흐르는 눈물
+				ball("ice", q[0], q[1])
+				cone("ice", q[0], q[0] + Vector3(0, q[1] * 2.4, 0), q[1] * 0.85, 0.002)
+		"grave_scepter":
+			cone("dark", Vector3(-0.3, -0.8, 0), Vector3(0.1, 0.2, 0), 0.036, 0.045)
+			for k in [0.15, 0.5, 0.85]:
+				ring("gold", Vector3(-0.3, -0.8, 0).lerp(Vector3(0.1, 0.2, 0), k), 0.045, 0.02, Vector3(0, 0, -0.38))
+			ball("bone", Vector3(0.18, 0.43, 0), 0.2, Vector3(0.95, 1.05, 1.05))
+			box("bone", Vector3(0.14, 0.25, 0.08), Vector3(0.2, 0.12, 0.18), Vector3(0, 0, -0.2))
+			for x in [0.1, 0.25]:
+				ball("dark", Vector3(x, 0.42, 0.175), 0.055)
+				ball("moss", Vector3(x, 0.42, 0.21), 0.026)
+			ring("gold", Vector3(0.21, 0.56, 0), 0.165, 0.025, Vector3(0, 0, -0.2))
+			for i in 7:
+				var a := TAU * i / 7.0
+				var c := Vector3(0.21 + cos(a) * 0.165, 0.57 - cos(a) * 0.03, sin(a) * 0.165)
+				cone("gold", c, c + Vector3(cos(a) * 0.05 + 0.03, 0.2, sin(a) * 0.05), 0.035, 0.003, 5)
+		"devil_contract":
+			for i in 7:
+				box("linen", Vector3(0, 0.45 - i * 0.145, 0.03 * sin(i * 1.1)), Vector3(0.72 - 0.02 * (i % 2), 0.15, 0.02), Vector3(0.2 * cos(i * 1.1), 0, 0))
+				for k in 2:
+					if i < 5:
+						box("blood", Vector3(-0.04 * k, 0.485 - i * 0.145 - k * 0.06, 0.03 * sin(i * 1.1) + 0.016), Vector3(0.5 - 0.1 * ((i + k) % 3), 0.018, 0.012), Vector3(0.2 * cos(i * 1.1), 0, 0))
+			for y in [0.56, -0.54]:
+				cone("wood", Vector3(-0.44, y, 0), Vector3(0.44, y, 0), 0.055, 0.055)
+				for s in [-1.0, 1.0]:
+					ball("gold", Vector3(s * 0.47, y, 0), 0.07)
+			cone("red", Vector3(0.18, -0.34, 0.0), Vector3(0.18, -0.34, 0.07), 0.13, 0.12, 14)
+			for s in [-1.0, 1.0]:                     # 인장 위의 뿔
+				cone("dark", Vector3(0.18 + s * 0.035, -0.34, 0.07), Vector3(0.18 + s * 0.085, -0.25, 0.085), 0.024, 0.003, 5)
+			ball("dark", Vector3(0.18, -0.36, 0.07), 0.05, Vector3(1, 1.1, 0.4))
+		"giant_axe":
+			cone("wood", Vector3(-0.42, -0.85, 0), Vector3(0.16, 0.56, 0), 0.045, 0.05)
+			var up := Vector3(0.58, 1.41, 0).normalized()
+			var rt := Vector3(up.y, -up.x, 0)
+			var o := Vector3(0.05, 0.3, 0)
+			for s in [-1.0, 1.0]:
+				for i in 9:                           # 부채꼴로 벌어진 날
+					var a := (i - 4) * 0.19
+					var d: Vector3 = (rt * s).rotated(Vector3.BACK, a)
+					cone("steel", o + d * 0.06, o + d * 0.5, 0.045, 0.075, 4)
+					cone("ice", o + d * 0.49, o + d * 0.56, 0.075, 0.03, 4)
+				tube("spark", [o + rt * s * 0.12 + Vector3(0, 0, 0.07), o + rt * s * 0.22 + up * 0.08 + Vector3(0, 0, 0.07), o + rt * s * 0.28 - up * 0.04 + Vector3(0, 0, 0.07), o + rt * s * 0.4 + up * 0.03 + Vector3(0, 0, 0.07)], 0.018, 0.006)
+			ball("gold", o, 0.11)
+			cone("iron", o + up * 0.24, o + up * 0.5, 0.055, 0.003, 6)
+		"moon_sickle":
+			var blade := func(k: float, w: float) -> Vector3:      # 초승달 날: 안쪽 호와 바깥쪽 호
+				var a := lerpf(-0.5, 2.7, k)
+				var r := 0.5 + w * 0.17 * sin(k * PI)
+				return Vector3(cos(a) * r + 0.02, sin(a) * r + 0.12, 0)
+			for i in 16:
+				var k := i / 16.0
+				var c: Vector3 = (blade.call(k, 0.5) + blade.call(k + 1.0 / 16.0, 0.5)) * 0.5
+				var d: Vector3 = blade.call(k + 1.0 / 16.0, 0.5) - blade.call(k, 0.5)
+				box("steel", c, Vector3(d.length() * 1.25, 0.03 + 0.16 * sin((k + 0.03) * PI), 0.035), Vector3(0, 0, atan2(d.y, d.x)))
+			tube("dark", [Vector3(0.46, -0.1, 0), Vector3(0.4, -0.35, 0), Vector3(0.42, -0.68, 0)], 0.05, 0.06)
+			ring("brass", Vector3(0.455, -0.13, 0), 0.055, 0.022)
+			ball("bone", Vector3(0.42, -0.72, 0), 0.075)
+		"mill_blade":
+			box("wood", Vector3(0, 0.05, 0), Vector3(0.08, 1.35, 0.07), Vector3(0, 0, -0.5))
+			for i in 6:
+				var c := Vector3(0.0, -0.32 + i * 0.19, 0)
+				box("wood", c.rotated(Vector3.BACK, -0.5) + Vector3(0, 0.05, 0.02), Vector3(0.52 - 0.02 * i, 0.035, 0.035), Vector3(0, 0, -0.5))
+			for i in 5:
+				if i == 2:
+					continue
+				for x in [-0.14, 0.14]:
+					var c := Vector3(x, -0.225 + i * 0.19, -0.01)
+					box("linen", c.rotated(Vector3.BACK, -0.5) + Vector3(0, 0.05, 0), Vector3(0.22, 0.17 if x < 0.0 else 0.13, 0.012), Vector3(0.1, 0.1, -0.5 + x * 0.4))
+			cone("iron", Vector3(-0.32, -0.53, -0.09), Vector3(-0.32, -0.53, 0.12), 0.1, 0.1)
+		"bone_top":
+			lathe("bone", [[0.0, -0.6], [0.05, -0.5], [0.22, -0.25], [0.44, 0.02], [0.46, 0.12], [0.36, 0.2], [0.1, 0.24], [0.07, 0.32], [0.06, 0.5], [0.0, 0.52]])
+			for q in [[0.462, 0.08], [0.345, -0.11], [0.235, -0.24]]:
+				ring("blood", Vector3(0, q[1], 0), q[0], 0.018)
+			cone("iron", Vector3(0, -0.5, 0), Vector3(0, -0.72, 0), 0.05, 0.004)
+			for i in 6:
+				ball("dark", Vector3(cos(i * TAU / 6) * 0.3, 0.21, sin(i * TAU / 6) * 0.3), 0.035, Vector3(1, 0.4, 1))
+		"feather_fan":
+			for i in 9:
+				var a := (i - 4) * 0.26
+				var d := Vector3(sin(a), cos(a), 0)
+				var o := Vector3(0, -0.45, 0.012 * (i - 4))
+				cone("bone", o, o + d * 0.98, 0.014, 0.004, 5)
+				for k in 5:
+					var w := [0.13, 0.17, 0.18, 0.15, 0.08][k] as float
+					box("dark" if k != 1 else "veil", o + d * (0.42 + k * 0.125), Vector3(w, 0.14, 0.01), Vector3(0, 0.12, -a))
+			cone("red", Vector3(0, -0.45, -0.08), Vector3(0, -0.45, 0.08), 0.06, 0.06)
+			tube("red", [Vector3(0, -0.47, 0.06), Vector3(0.05, -0.6, 0.08), Vector3(0.02, -0.76, 0.06)], 0.022, 0.035)
+		"fire_whip":
+			cone("dark", Vector3(-0.35, -0.6, 0), Vector3(-0.18, -0.2, 0), 0.06, 0.05)
+			ring("brass", Vector3(-0.17, -0.18, 0), 0.055, 0.022, Vector3(0, 0, -0.4))
+			var pts := []
+			for i in 22:
+				var k := i / 21.0
+				var a := -2.0 + k * 7.6
+				pts.append(Vector3(cos(a) * (0.48 - k * 0.3) + 0.06, sin(a) * (0.48 - k * 0.3) + 0.24, k * 0.14))
+			pts.insert(0, Vector3(-0.18, -0.2, 0))
+			tube("rust", pts, 0.042, 0.014)
+			for i in range(2, 22, 2):
+				flame(pts[i], 0.42)
+		"saw_wheel":
+			lathe("steel", [[0.09, -0.02], [0.47, -0.016], [0.47, 0.016], [0.09, 0.02]], Vector3.ZERO, 32)
+			for i in 18:
+				var a := TAU * i / 18.0
+				var d := Vector3(cos(a), 0, sin(a))
+				cone("steel", d * 0.44, d.rotated(Vector3.UP, -0.13) * 0.66, 0.075, 0.004, 4)
+			for i in 6:
+				var a := TAU * i / 6.0
+				ball("dark", Vector3(cos(a) * 0.28, 0.0, sin(a) * 0.28), 0.055, Vector3(1, 0.5, 1))
+			ring("rust", Vector3(0, 0.0, 0), 0.12, 0.035)
+			for i in 5:
+				ball("blood", Vector3(cos(i * 0.32) * 0.5, 0.012, sin(i * 0.32) * 0.5), 0.075, Vector3(1.2, 0.18, 1))
+		"grave_shovel":
+			cone("wood", Vector3(-0.35, -0.45, 0), Vector3(0.24, 0.38, 0), 0.04, 0.036)
+			tube("wood", [Vector3(-0.35, -0.45, 0), Vector3(-0.5, -0.5, 0)], 0.036)
+			tube("wood", [Vector3(-0.35, -0.45, 0), Vector3(-0.3, -0.6, 0)], 0.036)
+			cone("rust", Vector3(-0.53, -0.5, 0), Vector3(-0.29, -0.67, 0), 0.036, 0.036)
+			for i in 6:
+				var k := i / 5.0
+				var w: float = [0.34, 0.38, 0.38, 0.34, 0.25, 0.1][i]
+				box("iron", Vector3(0.24 + k * 0.29, 0.38 + k * 0.41, -0.03 * sin(k * PI)), Vector3(w, 0.12, 0.03), Vector3(0, 0, -0.615))
+			ball("dirt", Vector3(0.4, 0.6, 0.05), 0.15, Vector3(1.1, 0.9, 0.45))
+			ball("dirt", Vector3(0.48, 0.5, 0.04), 0.09, Vector3(1.1, 0.9, 0.5))
+		"spiked_flail":
+			cone("wood", Vector3(-0.5, -0.65, 0), Vector3(-0.22, 0.3, 0), 0.05, 0.045)
+			ring("iron", Vector3(-0.22, 0.3, 0), 0.05, 0.025)
+			var ch := [Vector3(-0.21, 0.38, 0), Vector3(-0.1, 0.5, 0), Vector3(0.05, 0.52, 0), Vector3(0.18, 0.44, 0), Vector3(0.25, 0.3, 0)]
+			for i in ch.size():
+				ring("steel", ch[i], 0.06, 0.018, Vector3(PI / 2 if i % 2 else 0.2, 0, 0.6))
+			ball("iron", Vector3(0.28, 0.0, 0), 0.23)
+			for i in 20:
+				var y := 1.0 - 2.0 * (i + 0.5) / 20.0
+				var d := Vector3(cos(i * 2.4) * sqrt(1.0 - y * y), y, sin(i * 2.4) * sqrt(1.0 - y * y))
+				cone("steel", Vector3(0.28, 0, 0) + d * 0.2, Vector3(0.28, 0, 0) + d * 0.38, 0.045, 0.003, 6)
 		"bone_saw":
 			box("steel", Vector3(0.1, 0, 0), Vector3(0.95, 0.24, 0.03))
 			for i in 15:
@@ -438,11 +691,15 @@ func build(id: String) -> void:
 
 const IDS := ["bone_saw", "leech_jar", "red_shears", "rat_tail", "fly_jar", "moldy_bread", "ember_coal", "torch", "tar_flask", "ash_veil", "cinder_ring",
 	"ice_shard", "frozen_tear", "winter_key", "snow_globe", "white_mask", "tuning_fork", "lightning_rod", "storm_bottle", "thunder_drum", "broken_watch",
-	"metronome", "skull_cup", "grave_dirt", "mourning_veil", "holy_water", "saint_finger", "iron_mask", "tower_door", "smoke_vial", "devil_coin", "black_candle", "king_weight"]
+	"metronome", "skull_cup", "grave_dirt", "mourning_veil", "holy_water", "saint_finger", "iron_mask", "tower_door", "smoke_vial", "devil_coin", "black_candle", "king_weight",
+	"moon_sickle", "mill_blade", "bone_top", "feather_fan", "fire_whip", "saw_wheel", "grave_shovel", "spiked_flail",
+	"duke_sword", "plague_beak", "burning_heart", "winter_crown", "sky_spear", "guillotine", "last_bastion", "night_veil", "grand_clock", "saint_grail", "grave_scepter", "devil_contract", "giant_axe"]
 
 
 func _initialize() -> void:
 	for id in IDS:
+		if not OS.get_cmdline_user_args().is_empty() and not id in OS.get_cmdline_user_args():
+			continue
 		root3 = Node3D.new()
 		root3.name = id
 		build(id)

@@ -22,6 +22,7 @@ var hero_act := ""                         # 전투 밖의 몸짓: look salute v
 var act_t := 0.0
 var last_pose := {}
 var last_off := {}
+var spin := 0.0                            # 칼바람: 한 바퀴 도는 몸 (1 에서 0 으로)
 var strike_t := 0.0
 var struck := {}                           # 적 번호 -> {cue, t}
 var roll_a := 0.0
@@ -188,6 +189,7 @@ func _hero_pose(delta: float) -> void:
 	hero.walk = clampf(f.moving.length() / 3.0, 0.0, 1.2)
 	hero.hurt_a = clampf(1.0 - f.hp / (f.max_hp * 0.5), 0.0, 1.0)
 	strike_t = maxf(0.0, strike_t - delta)
+	spin = maxf(0.0, spin - delta * 3.2)
 	var want := {}
 	var off := {}
 	var sp := 14.0
@@ -216,6 +218,7 @@ func _hero_pose(delta: float) -> void:
 	last_pose = want
 	last_off = off
 	hero.inner.rotation.x = roll_a
+	hero.inner.rotation.y = -TAU * smoothstep(0.0, 1.0, spin)
 	if roll_a > 0.0:
 		hero.inner.position.y = 0.25 * sin(roll_a * 0.5) + 0.8 * (1.0 - cos(roll_a)) * 0.5
 		hero.inner.position.z = -0.8 * sin(roll_a)
@@ -653,6 +656,28 @@ func _event(e: Dictionary) -> void:
 		"ward":
 			sfx.play("clang", -8.0, 1.4)
 			text(fight.pos, "보호막 -%d" % e["n"], Color(0.7, 0.85, 1), 1.0)
+		"whirl":                               # 칼바람: 한 바퀴 휩쓸기
+			sfx.play("swing", 6.0, 0.7)
+			shake = maxf(shake, 0.2)
+			spin = 1.0
+			ring(e["pos"], e["rad"], Color(0.55, 1.0, 0.9))
+			ring(e["pos"], e["rad"] * 0.6, Color(0.8, 1.0, 0.95))
+		"nova":
+			var nc: Color = {"ice": Color(0.6, 0.88, 1.0), "poison": Color(0.45, 0.85, 0.2), "soul": Color(0.55, 0.85, 0.7), "holy": Color(1.0, 0.88, 0.5)}[e["kind"]]
+			sfx.play({"ice": "clang", "poison": "flesh", "soul": "swing", "holy": "holy"}[e["kind"]], -4.0, 1.3 if e["kind"] == "ice" else 0.7)
+			ring(e["pos"], e["rad"], nc)
+			burst(e["pos"], 0.8, nc, 22, true)
+		"chant":
+			sfx.play("toll", 0.0, 1.2 if e["heal"] else 0.8)
+			ring(e["pos"], minf(e["rad"], 6.0), Color(1, 0.8, 0.35) if e["heal"] else Color(1, 0.25, 0.15))
+		"mended":
+			text(e["pos"], "+%d" % e["n"], Color(1, 0.75, 0.45), 1.0)
+			burst(e["pos"], 1.0, Color(1, 0.8, 0.35), 8, true)
+		"hasted":
+			text(e["pos"], "재촉", Color(1, 0.4, 0.25), 1.0)
+		"guarded":
+			sfx.play("clang", -7.0, 0.8)
+			burst(e["pos"], 1.0, Color(0.4, 0.25, 0.12), 5)
 		"wave":
 			ring(fight.pos, 3.5, Color(0.75, 0.8, 0.9))
 		"revive":

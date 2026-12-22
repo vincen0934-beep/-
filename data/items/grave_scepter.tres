@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_o6ttd"]
+
+[resource]
+script = ExtResource("1_o6ttd")
+id = "grave_scepter"
+name = "묘지기의 왕홀"
+rarity = "영웅"
+price = 24
+desc = "적을 쓰러뜨릴 때마다 그 전투 동안 공격력이 1 늘어난다 (최대 6). 광역: 쓰러진 적의 영혼이 터져 주변 적에게 피해 4 + 얻은 공격력만큼을 준다."
+traits = Array[String](["grave", "plague"])
+mods = {
+"soul": 1,
+"soul_boom": 1.0
+}

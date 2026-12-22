@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_u5xkx"]
+
+[resource]
+script = ExtResource("1_u5xkx")
+id = "moon_sickle"
+name = "초승달 낫"
+rarity = "희귀"
+price = 14
+desc = "광역: 때릴 때 앞에 있는 다른 적도 25%의 피해로 함께 벤다."
+traits = Array[String](["gale", "reaper"])
+mods = {
+"cleave": 0.25
+}

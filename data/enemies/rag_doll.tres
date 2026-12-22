@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_def.gd" id="1_4xdct"]
+
+[resource]
+script = ExtResource("1_4xdct")
+id = "rag_doll"
+name = "누더기 인형"
+model = "rag_doll"
+size = 0.8
+max_hp = 13
+speed = 3.1
+radius = 0.3
+behavior = "바늘을 들고 떼로 달려든다. 멈칫하는 틈이 짧다."
+danger = "바늘 돌진: 0.8초 뒤 짧게 뛰어들어 피해 {poke}"
+attacks = Array[Dictionary]([{
+"cd": 1.4,
+"cue": "thrust",
+"dmg": 4,
+"id": "poke",
+"len": 2.6,
+"max": 2.3,
+"min": 0.0,
+"name": "바늘 돌진",
+"open": 0.9,
+"rest": 0.5,
+"shape": "dash",
+"w": 1.0,
+"wid": 0.7,
+"wind": 0.8
+}])

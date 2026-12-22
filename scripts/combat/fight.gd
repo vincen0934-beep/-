@@ -7,11 +7,11 @@ extends RefCounted
 const DT := 1.0 / 60.0
 const HALF := Vector2(8.0, 6.6)
 const CRIT_MUL := 1.8                      # 치명타는 기본 공격의 1.8배
-## 전술별 몸놀림. 곱하기는 기본값에, armor 는 더하기
+## 전술별 몸놀림. 곱하기는 기본값에, armor 와 cleave(앞의 다른 적도 함께 베는 비율)는 더하기
 const TAC := {
-	"charge": {"speed": 1.15, "interval": 0.9, "atk": 1.0, "armor": 0, "dodge": 1.0},
-	"guard": {"speed": 0.9, "interval": 1.2, "atk": 1.0, "armor": 1, "dodge": 1.0},
-	"hunt": {"speed": 1.15, "interval": 0.92, "atk": 0.85, "armor": -1, "dodge": 1.35},
+	"charge": {"speed": 1.15, "interval": 0.9, "atk": 1.0, "armor": 0, "dodge": 1.0, "cleave": 0.3},
+	"guard": {"speed": 0.9, "interval": 1.2, "atk": 1.0, "armor": 1, "dodge": 1.0, "cleave": 0.0},
+	"hunt": {"speed": 1.15, "interval": 0.92, "atk": 0.85, "armor": -1, "dodge": 1.35, "cleave": 0.0},
 }
 const BLEED_EVERY := 2.0                   # 출혈: 쌓여 있는 동안 2초마다 피해 1
 const BLEED_BURST := 10                    # 10이 쌓이면 한 번 터지고
@@ -43,7 +43,10 @@ const DODGE_INV := 0.25
 const DODGE_TIME := 0.32
 const DODGE_SPEED := 9.0
 const BUFFER := 0.15
-const MAX_WIND := 2                        # 동시에 공격을 준비하는 적의 수 (피할 틈을 남긴다)
+const MAX_WIND := 2                        # 동시에 공격을 준비하는 적의 수 (피할 틈을 남긴다). 적이 5, 8마리를 넘으면 하나씩 는다
+const WHIRL_EVERY := 7                     # 칼바람: 몇 타마다 몸을 돌려 휩쓰는가
+const WHIRL_RAD := 3.0
+const CLEAVE_ANG := 100.0
 
 
 class Unit:
@@ -78,6 +81,7 @@ class Unit:
 	var forced := ""                       # 다음에 반드시 쓸 공격
 	var hidden := false                    # 뛰어올라 때릴 수 없음
 	var side := 1.0
+	var fast := 0.0                        # 서기의 재촉: 공격 준비와 간격이 짧아지는 남은 시간
 
 	func alive() -> bool:
 		return state != "dead"
@@ -128,6 +132,7 @@ class Bolt:
 	var owner: Unit
 	var name := ""
 	var dodged := false
+	var tail := false                      # 부채로 쏜 것 중 둘째부터 (한 번의 공격으로 센다)
 
 
 class Wall:                                # 길을 막는 실
@@ -205,7 +210,7 @@ var cds := {}                              # 효과별 재사용 대기
 var hunger_t := 0.0
 var shade_t := 0.0                         # 그림자 망토: 구른 뒤 빨라지는 시간
 var backstab_t := 0.0                      # 그림자 단도: 구른 뒤 다음 한 방
-var stats := {"taken": {}, "blocked": 0, "bleed": 0, "reflect": 0, "bell": 0, "heal": 0, "dodged": 0, "dealt": 0, "parry": 0, "hunger": 0, "poison": 0, "stun": 0, "echo": 0, "burst": 0, "burn": 0, "bolt": 0, "warded": 0}
+var stats := {"taken": {}, "blocked": 0, "bleed": 0, "reflect": 0, "bell": 0, "heal": 0, "dodged": 0, "dealt": 0, "parry": 0, "hunger": 0, "poison": 0, "stun": 0, "echo": 0, "burst": 0, "burn": 0, "bolt": 0, "warded": 0, "cleave": 0, "wave": 0}
 
 
 # st: RunState.combat_stats()
@@ -541,11 +546,15 @@ func _strike() -> void:
 	if cr:
 		d = roundi(d * (CRIT_MUL + float(x["crit_mul"]) + (float(has["headsman"]["mul"]) if has.has("headsman") else 0.0)))
 	d = maxi(1, d - u.def.armor)
+	if u.def.special == "shield" and u.state != "open" and u.stun <= 0.0:
+		d = maxi(1, roundi(d * 0.5))           # 문짝 뒤에 숨어 있다. 헛친 뒤에 드러난다
+		ev("guarded", {"u": u.id, "pos": u.pos})
 	var bleeding := body.bleed > 0
 	var behead := cr and not u.def.boss and not u.def.fixed and u.hp <= u.max_hp * float(x["exec_kill"])
 	var dealt := _damage(u, u.hp if behead else d, "direct")
 	ev("hit", {"u": u.id, "dmg": dealt, "crit": cr, "pos": u.pos})
 	cnt["hit"] += 1
+	_sweep(u, d)
 	var ec := echo_every()
 	if ec > 0 and int(cnt["hit"]) % ec == 0 and u.alive():
 		var e := _damage(u, maxi(1, roundi(d * 0.5)), "echo")      # 태엽이 한 번 더 친다
@@ -581,6 +590,34 @@ func _strike() -> void:
 			u.forced = "riposte"
 			u.state = "idle"
 			u.cd = 0.0
+
+
+# 칼바람: 앞에 있는 다른 적도 함께 베고, 몇 타마다 한 바퀴 돌며 휩쓴다
+func _sweep(u: Unit, d: int) -> void:
+	var cl := float(x["cleave"]) + float(tac("cleave", 0.0))
+	if cl > 0.0:
+		for e in _around(pos, REACH + 0.7, u):
+			if absf(rad_to_deg(face.angle_to(e.pos - pos))) <= CLEAVE_ANG:
+				_area(e, maxi(1, roundi(d * cl) - e.def.armor), "cleave")
+				if e.alive() and x["cleave_fx"] > 0:
+					add_burn(e, mini(1, int(x["burn_hit"])))
+					add_chill(e, mini(1, int(x["chill_hit"])))
+					add_bleed(e, mini(1, int(x["bleed_hit"])))
+	if x["whirl"] > 0.0 and int(cnt["hit"]) % maxi(3, WHIRL_EVERY - int(x["whirl_fast"])) == 0:
+		ev("whirl", {"pos": pos, "rad": WHIRL_RAD})
+		for e in _around(pos, WHIRL_RAD, null):
+			_area(e, maxi(1, roundi(d * float(x["whirl"])) - e.def.armor), "cleave")
+
+
+# 살아 있고 때릴 수 있는 적 (몸 끝까지의 거리로 잰다). 보스의 다른 부분은 본체만 센다
+func _around(at: Vector2, rad: float, but: Unit) -> Array:
+	return foes().filter(func(e): return e != but and e.link == null and e.touchable() and e.pos.distance_to(at) - e.def.radius <= rad)
+
+
+func _area(e: Unit, d: int, kind: String) -> void:
+	if e.alive():
+		var n := _damage(e, d, kind)
+		ev("splash", {"u": e.id, "dmg": n, "pos": e.pos})
 
 
 func echo_every() -> int:                      # 태엽: 몇 타마다 한 번 더 치는가 (0 = 없음)
@@ -669,6 +706,11 @@ func add_chill(u: Unit, n: int) -> void:
 	u.chill_cd = t + FREEZE_CD * (2.0 if u.def.boss else 1.0)
 	_stun(u, t)
 	ev("freeze", {"u": u.id, "pos": u.pos})
+	if x["ice_burst"] > 0:                     # 얼음이 깨지며 주변까지 식힌다
+		ev("nova", {"pos": u.pos, "rad": 3.5, "kind": "ice"})
+		for e in _around(u.pos, 3.5, u):
+			_area(e, int(x["ice_burst"]), "wave")
+			add_chill(e, 2)
 
 
 func _stun(u: Unit, t: float) -> void:         # 보스는 준비 중인 큰 공격까지 끊지는 못한다
@@ -768,6 +810,10 @@ func _kill(u: Unit) -> void:
 		_on_kill(u)
 	teles = teles.filter(func(t): return t.owner != u)
 	fires = fires.filter(func(t): return t.owner != u)
+	if u.def.special == "burst":               # 촛불 아이: 쓰러진 자리에서 촛농이 터진다
+		var a: Dictionary = u.def.attacks[0].duplicate()
+		a.merge({"id": "burst", "shape": "circle", "rad": 1.5, "fire": true, "cue": "fire"}, true)
+		_tele(u, a, "circle", u.pos, 0.9).last = false
 	for p in units:                            # 본체가 쓰러지면 다른 부분도 함께
 		if p.link == u and p.alive():
 			p.hp = 0
@@ -800,6 +846,16 @@ func _on_kill(u: Unit) -> void:
 		heal(int(x["heal_kill"]))
 	if x["soul"] > 0:
 		soul = mini(soul + int(x["soul"]), maxi(SOUL_MAX, soul))
+	if x["poison_cloud"] > 0 and u.poison > 0.0:
+		ev("nova", {"pos": u.pos, "rad": 4.0, "kind": "poison"})
+		for e in _around(u.pos, 4.0, u):
+			_area(e, int(x["poison_cloud"]), "wave")
+			if e.alive():
+				add_poison(e, POISON_TIME)
+	if x["soul_boom"] > 0.0:
+		ev("nova", {"pos": u.pos, "rad": 4.0, "kind": "soul"})
+		for e in _around(u.pos, 4.0, u):
+			_area(e, 4 + roundi(soul * float(x["soul_boom"])), "wave")
 	if x["burn_boom"] > 0 and u.burn > 0:      # 불타던 적이 터진다. 이어서 터질 수 있지만 쓰러진 적은 다시 터지지 않는다
 		ev("fire", {"pos": u.pos})
 		for e in _near(u.pos, 4.0, u):
@@ -836,6 +892,11 @@ func heal(n: int) -> void:
 		hp += h
 		stats["heal"] += h
 		ev("heal", {"n": h})
+		if x["heal_wave"] > 0 and _ready("holy"):
+			cds["holy"] = 1.0
+			ev("nova", {"pos": pos, "rad": 3.5, "kind": "holy"})
+			for e in _around(pos, 3.5, null):
+				_area(e, 3 + h * int(x["heal_wave"]), "wave")
 
 
 # 병사가 맞는다. 돌려주는 값: hit / block / parry / dodge / void
@@ -964,12 +1025,15 @@ func _rage(u: Unit) -> float:
 		k = 1.0
 	if u.link != null:                         # 나중에 들어온 부분은 한 박자 느리다
 		k = 1.4
+	if u.fast > 0.0:
+		k *= 0.7
 	return k * (0.7 if u.def.special == "rage" and u.hp <= u.max_hp / 2 else 1.0)
 
 
 func _step_unit(u: Unit) -> void:
 	u.st -= DT
 	u.stun = maxf(0.0, u.stun - DT)
+	u.fast = maxf(0.0, u.fast - DT)
 	u.ice = maxf(0.0, u.ice - DT)
 	u.chill_cd = maxf(0.0, u.chill_cd - DT)
 	if u.def.fixed:
@@ -1008,6 +1072,11 @@ func _face(u: Unit, rate := 7.0) -> void:
 		u.face = Vector2.from_angle(rotate_toward(u.face.angle(), d.angle(), rate * DT))
 
 
+func max_wind() -> int:
+	var n := foes().size()
+	return MAX_WIND + int(n >= 5) + int(n >= 8)
+
+
 func _winding() -> int:
 	var n := 0
 	for u in units:
@@ -1032,7 +1101,7 @@ func _think(u: Unit) -> void:
 	_face(u)
 	var d := pos - u.pos
 	var dist := d.length()
-	if u.cd <= 0.0 and _winding() < MAX_WIND and _group_ok(u):
+	if u.cd <= 0.0 and _winding() < max_wind() and _group_ok(u):
 		var a := _pick(u, dist)
 		if not a.is_empty():
 			_begin(u, a)
@@ -1075,6 +1144,8 @@ func _pick(u: Unit, dist: float) -> Dictionary:
 		if float(a["w"]) <= 0.0 or gap < float(a.get("min", 0.0)) or gap > float(a.get("max", 9.0)) or int(a.get("phase", 1)) > u.phase:
 			continue
 		if a["shape"] == "thread" and (walls.size() > 0 or absf(pos.y - u.pos.y) + absf(pos.x - u.pos.x) < 2.5):
+			continue
+		if a["shape"] == "chant" and _chant_on(u, a).is_empty():
 			continue
 		var w := float(a["w"]) * (0.35 if u.last == a["id"] else 1.0)
 		list.append([a, w])
@@ -1135,6 +1206,15 @@ func _begin(u: Unit, def: Dictionary) -> void:
 				later(gap * i + 0.001, _drop_needle.bind(u, a, i, n, wind))
 		"nails":
 			_nails(u, a)
+		"fan":                                 # 화살 여러 개를 부채처럼
+			a["shape"] = "bolt"
+			var n := int(a["count"])
+			for i in n:
+				var t := _tele(u, a, "line", u.pos, wind)
+				t.dir = u.face.rotated(deg_to_rad(float(a["gap"]) * (i - (n - 1) * 0.5)))
+				t.order = i
+		"chant":
+			later(wind, _chant.bind(u, a))
 		"thread":
 			pass
 		"cage":
@@ -1144,6 +1224,26 @@ func _begin(u: Unit, def: Dictionary) -> void:
 	if a["shape"] == "thread":
 		later(wind, _weave.bind(u, a))
 	ev("wind", {"u": u.id, "cue": a.get("cue", ""), "t": u.total, "boss": u.def.boss, "pos": u.pos})
+
+
+# 외침이 닿는 동료: 종은 다친 동료만, 재촉은 아직 빨라지지 않은 동료만
+func _chant_on(u: Unit, a: Dictionary) -> Array:
+	return foes().filter(func(e): return e != u and not e.def.boss and e.touchable() and e.pos.distance_to(u.pos) <= float(a["rad"]) and (e.hp < e.max_hp * 0.85 if a.has("heal") else e.fast <= 0.0))
+
+
+func _chant(u: Unit, a: Dictionary) -> void:   # 끝까지 두면 동료를 돕는다. 쓰러뜨리거나 기절시키면 끊긴다
+	if u.state != "wind" or u.atk != a:
+		return
+	ev("chant", {"u": u.id, "pos": u.pos, "rad": float(a["rad"]), "heal": a.has("heal")})
+	for e in _chant_on(u, a):
+		if a.has("heal"):
+			var h := mini(roundi(e.max_hp * float(a["heal"])), e.max_hp - e.hp)
+			e.hp += h
+			ev("mended", {"u": e.id, "n": h, "pos": e.pos})
+		else:
+			e.fast = float(a["haste"])
+			ev("hasted", {"u": e.id, "pos": e.pos})
+	_open(u, float(a["open"]))
 
 
 func _drop_needle(u: Unit, a: Dictionary, i: int, n: int, wind: float) -> void:
@@ -1289,6 +1389,7 @@ func _resolve(t: Tele) -> void:
 		b.owner = u
 		b.name = u.name
 		b.dodged = t.dodged and not t.covers(pos)
+		b.tail = t.order > 0
 		bolts.append(b)
 		ev("shoot", {"pos": u.pos})
 		_after(u, true)
@@ -1364,12 +1465,13 @@ func _step_bolts() -> void:
 					b.dodged = true
 				continue
 			bolts.erase(b)
-			if hurt(b.dmg, b.owner, b.name, b.pos - b.dir * 2.0, false, false) != "hit":
+			if hurt(b.dmg, b.owner, b.name, b.pos - b.dir * 2.0, false, false) != "hit" and not b.tail:
 				_survived()
 		elif b.left <= 0.0 or absf(b.pos.x) > HALF.x + 0.5 or absf(b.pos.y) > HALF.y + 0.5:
 			bolts.erase(b)
 			ev("stick", {"pos": b.pos})
-			_survived()
+			if not b.tail:
+				_survived()
 			if b.dodged:
 				_dodged(b.owner)
 
@@ -1447,7 +1549,7 @@ func summary() -> Array:
 	var out := []
 	for k in stats["taken"]:
 		out.append([int(stats["taken"][k]) * 1.2, "%s에게 받은 피해 %d" % [k, stats["taken"][k]]])
-	for p in [["blocked", "방패로 막은 피해 %d"], ["bleed", "출혈 피해 %d"], ["poison", "독 피해 %d"], ["burst", "출혈이 터진 피해 %d"], ["burn", "불에 탄 피해 %d"], ["bolt", "벼락 피해 %d"], ["warded", "보호막이 받은 피해 %d"], ["reflect", "되돌려 준 피해 %d"], ["bell", "종소리 피해 %d"], ["heal", "전투 중 회복 %d"], ["hunger", "왕관이 갉아먹은 체력 %d"]]:
+	for p in [["blocked", "방패로 막은 피해 %d"], ["bleed", "출혈 피해 %d"], ["poison", "독 피해 %d"], ["burst", "출혈이 터진 피해 %d"], ["burn", "불에 탄 피해 %d"], ["bolt", "벼락 피해 %d"], ["cleave", "칼바람 피해 %d"], ["wave", "번져 나간 피해 %d"], ["warded", "보호막이 받은 피해 %d"], ["reflect", "되돌려 준 피해 %d"], ["bell", "종소리 피해 %d"], ["heal", "전투 중 회복 %d"], ["hunger", "왕관이 갉아먹은 체력 %d"]]:
 		if stats[p[0]] > 0:
 			out.append([stats[p[0]], p[1] % stats[p[0]]])
 	if stats["dodged"] > 0:

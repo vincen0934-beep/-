@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_def.gd" id="1_q4lv2"]
+
+[resource]
+script = ExtResource("1_q4lv2")
+id = "cinder"
+name = "타다 남은 신자"
+model = "cinder"
+max_hp = 32
+speed = 2.2
+radius = 0.42
+behavior = "속에서 아직 타고 있다. 내려친 자리에 불이 남아 설 곳이 줄어든다. 쓰러지면 불도 꺼진다."
+danger = "불 내려치기: 원 1.2초 뒤 피해 {smash}, 방어 불가. 그 자리가 2초 동안 탄다"
+attacks = Array[Dictionary]([{
+"burn": 2,
+"cd": 1.7,
+"cue": "slam",
+"dmg": 7,
+"fire": true,
+"id": "smash",
+"max": 3.0,
+"min": 0.0,
+"name": "불 내려치기",
+"open": 1.4,
+"rad": 1.5,
+"rest": 0.8,
+"shape": "circle",
+"unblock": true,
+"w": 1.0,
+"wind": 1.2,
+"zone": 2.0
+}])

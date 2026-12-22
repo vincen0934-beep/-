@@ -4,7 +4,7 @@ extends Node3D
 ## 앞은 +Z. 팔의 x 회전이 음수면 앞으로 든다.
 
 const PARTS := ["Body", "Head", "ArmR", "ForeR", "ArmL", "ForeL", "LegR", "ShinR", "LegL", "ShinL"]
-const SKIRTED := ["maid", "widow", "spinner", "knotter"]     # 치마가 다리를 가려 미끄러지듯 움직인다
+const SKIRTED := ["maid", "widow", "spinner", "knotter", "bell_ringer", "needler", "clerk"]     # 치마가 다리를 가려 미끄러지듯 움직인다
 
 var kind := ""
 var p := {}                                # 이름 -> Node3D
@@ -46,7 +46,7 @@ func setup(k: String) -> void:
 		inner.add_child(h)
 		p["hand"] = h
 	else:
-		var s: Node3D = scene(k).instantiate()
+		var s: Node3D = FigureKit.make(k) if k in FigureKit.KINDS else scene(k).instantiate()
 		inner.add_child(s)
 		for n in PARTS:
 			var q: Node3D = s.find_child(n, true, false)

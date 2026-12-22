@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_dfupf"]
+
+[resource]
+script = ExtResource("1_dfupf")
+id = "giant_axe"
+name = "폭풍 거인의 도끼"
+rarity = "영웅"
+price = 24
+desc = "공격력이 1 늘어난다. 광역: 앞에 있는 다른 적도 30%의 피해로 함께 베고, 타격 7회마다 한 바퀴 돌며 주변의 모든 적에게 50%의 피해를 준다."
+traits = Array[String](["gale", "wall"])
+mods = {
+"atk": 1,
+"cleave": 0.3,
+"whirl": 0.5
+}

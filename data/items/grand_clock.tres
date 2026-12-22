@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_hn01e"]
+
+[resource]
+script = ExtResource("1_hn01e")
+id = "grand_clock"
+name = "멈추지 않는 대시계"
+rarity = "영웅"
+price = 24
+desc = "공격 간격이 14% 짧아지고, 타격 6회마다 절반 피해로 한 번 더 친다 (이미 있으면 1회 빨라진다)."
+traits = Array[String](["clock", "frost"])
+mods = {
+"echo_fast": 1,
+"interval": -0.14
+}

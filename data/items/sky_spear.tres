@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_k4l73"]
+
+[resource]
+script = ExtResource("1_k4l73")
+id = "sky_spear"
+name = "하늘을 가른 창"
+rarity = "영웅"
+price = 24
+desc = "광역: 타격 5회마다 벼락이 떨어져 피해 6을 주고 두 명에게 튄다. 이미 벼락이 있으면 그만큼 더해진다."
+traits = Array[String](["storm", "reaper"])
+mods = {
+"bolt_dmg": 6,
+"bolt_jump": 2
+}
