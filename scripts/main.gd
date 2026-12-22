@@ -71,6 +71,10 @@ var quiet := false                         # 시험 중: 마우스를 붙잡지 
 var scene_id := 0                          # 바뀌면 진행 중이던 연출은 그만둔다
 var skipping := false
 var skippable := false
+const SKIP_SEC := 3.0                      # 도입에서 스페이스를 이만큼 누르고 있으면 책상 앞으로 간다
+var in_intro := false                      # 다른 방에서 눈을 뜰 때부터 의자에 앉을 때까지
+var skip_hold := 0.0
+var skip_ready := false                    # 메뉴에서 누른 스페이스가 이어지지 않게, 한 번 뗀 뒤부터 센다
 var tweens: Array = []
 var busy := false
 
@@ -305,6 +309,7 @@ func mouse(captured: bool) -> void:
 # ================================================================ 타이틀
 func to_title() -> void:
 	begin_scene(false)
+	in_intro = false
 	_leave_helmet()
 	if board.hero.get_parent() != board:
 		board.hero.reparent(board, false)
@@ -375,6 +380,9 @@ func _make_walker() -> void:
 func _intro() -> void:
 	var id := begin_scene()
 	mode = "scene"
+	in_intro = true
+	skip_hold = 0.0
+	skip_ready = false
 	door_jolt = 0.0
 	hud.refresh()
 	sfx.play_bgm("")
@@ -617,6 +625,7 @@ func _receive(id := -1) -> void:
 	if id < 0 or not alive(id):
 		id = begin_scene()
 	mode = "scene"
+	in_intro = false
 	free_cam = true
 	mouse(false)
 	hud.hint = ""
@@ -744,6 +753,16 @@ func to_table() -> void:
 			meta["enemies"][u["e"]] = true
 	save_run()
 	hud.refresh()
+
+
+# 도입에서 스페이스를 누르고 있는 시간. 떼면 빠르게 줄어든다
+func _hold_skip(delta: float) -> void:
+	var down := Input.is_physical_key_pressed(KEY_SPACE)
+	if not down:
+		skip_ready = true
+	skip_hold = skip_hold + delta if down and skip_ready else maxf(0.0, skip_hold - delta * 8.0)
+	if skip_hold >= SKIP_SEC:
+		_receive()
 
 
 ## 모든 버튼이 지나가는 곳
@@ -1469,6 +1488,8 @@ func _process(delta: float) -> void:
 		return
 	delta = minf(delta, 0.1)
 	t += delta
+	if in_intro:
+		_hold_skip(delta)
 	if door_phase == 2:                        # 방에 들어오고 3초 뒤 문이 쾅 닫힌다 (그 사이 의자에 앉아도)
 		door_wait -= delta
 		if door_wait <= 0.0:

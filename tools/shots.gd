@@ -1,7 +1,7 @@
 extends SceneTree
 ## 화면을 한 장씩 찍어 본다 (화면 밖 창, 소리 끔).
 ## godot --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 30 -s res://tools/shots.gd -- <출력폴더> <장면...> [폭x높이]
-## 장면: title intro door table synergy fight1 fight2 loot shop pact boon fp boss1 boss2 boss3 result ending codex settings full
+## 장면: title intro door table synergy fight1 fight2 loot shop pact boon fp boss1 boss2 boss3 result ending codex credits settings full
 
 var m
 var out := ""
@@ -81,7 +81,7 @@ func run(names: Array) -> void:
 	for n in names:
 		match n:
 			"title":
-				await frames(60)
+				await frames(75)
 				await shot("title")
 			"intro":
 				m.meta["intro_seen"] = false
@@ -394,6 +394,11 @@ func run(names: Array) -> void:
 				m.hud.show_codex()
 				await frames(40)
 				await shot("codex")
+			"credits":
+				m.to_title()
+				m.hud.show_credits()
+				await frames(75)
+				await shot("credits")
 			"settings":
 				m.to_title()
 				m.hud.show_settings()
