@@ -42,7 +42,7 @@ function Install-Git {
 		Stop-With "Git 이 없습니다. https://git-scm.com/download/win 에서 설치한 뒤 다시 실행하세요."
 	}
 	Write-Host "Git 이 없어서 설치합니다. 허용을 묻는 창이 뜨면 '예' 를 누르세요."
-	& winget install --id Git.Git -e --source winget | Out-Host
+	& winget install --id Git.Git -e --source winget --accept-source-agreements --accept-package-agreements | Out-Host
 	if (-not (Find-Git)) { Stop-With "Git 설치가 끝나지 않았습니다. 이 창을 닫고 다시 실행하세요." }
 }
 
@@ -81,13 +81,29 @@ function Find-Base {
 	$best = "origin/main"
 	$least = [int]::MaxValue
 	foreach ($c in (& git rev-list --first-parent -n 40 origin/main)) {
+		if (-not (Test-Game $c)) { continue }
 		& git read-tree $c
 		& git update-index -q --refresh | Out-Null
-		$n = @(& git diff-files --name-only).Count
+		$n = @(& git diff-files --name-only).Count + @(& git ls-files --others --exclude-standard).Count
 		if ($n -lt $least) { $least = $n; $best = $c }
 		if ($n -eq 0) { break }
 	}
 	return $best
+}
+
+# 게임을 올리기 전의 빈 기록인지 가린다
+function Test-Game([string]$Commit) {
+	& git cat-file -e "${Commit}:project.godot" 2>$null
+	return $LASTEXITCODE -eq 0
+}
+
+# 예전 도구는 처음 연결할 때 게임이 없던 옛 기록에 이어서 받기가 늘 겹쳤다. 파일은 두고 기준만 바로잡는다
+function Repair-Base {
+	$base = & git merge-base HEAD origin/main
+	if ($base -and (Test-Game $base)) { return }
+	Write-Host "처음 연결이 잘못돼 있어 바로잡습니다. 내 파일은 바꾸지 않습니다."
+	$new = Find-Base
+	Invoke-Git "바로잡지 못했습니다." @("reset", "-q", $new)
 }
 
 function Get-Branch { return (& git symbolic-ref -q --short HEAD) }
@@ -148,6 +164,7 @@ function Merge-Main {
 Install-Git
 Connect-Repo
 Assert-NoMerge
+Repair-Base
 
 if ($Mode -eq "get") {
 	Save-Work "작업 중 저장 (받기 전)"
