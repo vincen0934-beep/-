@@ -8,7 +8,8 @@ id = "gallows_rope"
 name = "교수대 밧줄"
 rarity = "희귀"
 price = 14
-desc = "회피에 성공하면 공격한 적에게 피해 8을 준다. 재사용 1초. [그림자 망토와 함께: 목매단 그림자]"
+desc = "회피에 성공하면 공격한 적에게 피해 8을 준다. 재사용 1초. 회피는 사냥만 쓸 수 있다."
+traits = Array[String](["shade", "grave"])
 effect = "noose"
 p = {
 "cd": 1.0,

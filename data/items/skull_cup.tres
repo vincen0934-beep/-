@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_5n5tp"]
+
+[resource]
+script = ExtResource("1_5n5tp")
+id = "skull_cup"
+name = "해골 잔"
+desc = "적을 쓰러뜨릴 때마다 체력 2를 회복한다."
+traits = Array[String](["grave", "blood"])
+mods = {
+"heal_kill": 2
+}

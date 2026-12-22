@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_fgvqm"]
+
+[resource]
+script = ExtResource("1_fgvqm")
+id = "fly_jar"
+name = "파리 떼 병"
+rarity = "희귀"
+price = 14
+desc = "독 피해가 1 늘어난다."
+traits = Array[String](["plague", "curse"])
+mods = {
+"poison_dmg": 1
+}

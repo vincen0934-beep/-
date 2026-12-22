@@ -6,7 +6,8 @@
 script = ExtResource("1_vuuxf")
 id = "hunter_eye"
 name = "사냥꾼의 눈"
-desc = "체력이 35% 이하인 적에게 주는 직접 공격 피해가 30% 늘어난다. [사형수 두건과 함께: 참수]"
+desc = "체력이 35% 이하인 적에게 주는 직접 공격 피해가 30% 늘어난다."
+traits = Array[String](["reaper"])
 effect = "execute"
 p = {
 "at": 0.35,

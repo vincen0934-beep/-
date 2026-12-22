@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_g10u4"]
+
+[resource]
+script = ExtResource("1_g10u4")
+id = "leech_jar"
+name = "거머리 단지"
+rarity = "희귀"
+price = 14
+desc = "적의 출혈이 터질 때마다 체력 3을 회복한다."
+traits = Array[String](["blood", "plague"])
+mods = {
+"burst_heal": 3
+}

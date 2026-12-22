@@ -6,10 +6,8 @@
 script = ExtResource("1_kkd56")
 id = "saw_dagger"
 name = "톱니 단검"
-desc = "적중 3회마다 대상에게 4초간 초당 2의 출혈을 건다. 다시 걸면 남은 시간에 4초가 더해진다 (최대 12초, 돌격의 출혈과도 겹친다). [녹슨 쇠갈고리와 함께: 갈고리 톱니]"
-effect = "bleed"
-p = {
-"dps": 2,
-"every": 3,
-"time": 4.0
+desc = "타격할 때마다 출혈을 1 쌓는다. 출혈은 2초마다 1의 피해를 주고, 10이 쌓이면 터지고, 15가 되면 더 크게 터진다."
+traits = Array[String](["blood"])
+mods = {
+"bleed_hit": 1
 }

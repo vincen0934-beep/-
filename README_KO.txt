@@ -25,6 +25,9 @@
 자주 고치는 곳
   장비, 적, 가호, 전투 구성   tools/make_data.gd 를 고치고 아래를 실행 (또는 data/ 의 .tres 를 편집기에서)
       C:\Godot\godot.exe --headless --path . -s res://tools/make_data.gd
+  시너지 단계와 효과          scripts/data/traits.gd (장비의 계열은 make_data.gd 의 item 줄)
+  숨은 조합, 나올 확률        scripts/run_state.gd 의 SETS, WEIGHT (숨은 조합은 게임 안에 힌트를 적지 않는다)
+  출혈, 화상, 냉기, 벼락      scripts/combat/fight.gd 위쪽
   병사 기본 능력치, 상점 값   scripts/run_state.gd 위쪽
   막기, 회피, 정확한 방어     scripts/combat/fight.gd 위쪽
   자동 병사의 전술            scripts/combat/auto_ai.gd
@@ -36,6 +39,7 @@
   models/vespers.glb  Vespers_II_ReRig.blend 에서 (tools/blender_export.py, 압축된 새 형식이라 Blender 5.3 으로 연다). 손동작은 scripts/devil.gd 의 _pose, HOLDS, _fingers
   models/player.glb   Human_Tripo.blend 에서 (tools/export_player.py). 걸음은 Walker_White.blend 의 것을 models/player_walk.json 으로 옮겨 쓴다. 자세는 scripts/player.gd
   models/hands.glb (기어다니는 손), items.glb 의 유리 심장    horror_props.blend 에서
+  models/items/       새 장비. 뒤에 넣은 33개는 tools/make_item_models.gd 로 만들고 make_item_icons.gd 로 그림을 찍었다
   models/figures/     병사와 적. tools/make_figures.py 로 만들었다
 
 시험 (창은 화면 밖에 뜨고 소리는 나지 않는다. 저장 파일은 건드리지 않는다)
@@ -43,7 +47,7 @@
   실제 입력 C:\Godot\godot.exe --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 60 --disable-vsync -s res://tools/play_test.gd -- act1
             (act1 자리에 intro skip act1 act2 act3 retry save layout ending leave)
   악마 손   C:\Godot\godot.exe --headless --path . --fixed-fps 60 -s res://tools/hand_test.gd
-  수치      C:\Godot\godot.exe --headless --path . -s res://tools/balance_sim.gd -- 40 guard
+  수치      C:\Godot\godot.exe --headless --path . -s res://tools/balance_sim.gd -- 40 guard        (뒤에 build 를 붙이면 시너지를 모으는 판)
   화면      tools/shots.gd 첫머리 참고
 
 글꼴: 나눔고딕, 나눔명조 (fonts/OFL.txt)

@@ -1,7 +1,7 @@
 extends SceneTree
 ## 화면을 한 장씩 찍어 본다 (화면 밖 창, 소리 끔).
 ## godot --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 30 -s res://tools/shots.gd -- <출력폴더> <장면...> [폭x높이]
-## 장면: title intro door table fight1 fight2 loot shop pact boon fp boss1 boss2 boss3 result ending codex settings full
+## 장면: title intro door table synergy fight1 fight2 loot shop pact boon fp boss1 boss2 boss3 result ending codex settings full
 
 var m
 var out := ""
@@ -174,6 +174,38 @@ func run(names: Array) -> void:
 					await frames(2)
 					await shot("kside_%d" % i)
 				m.hud.visible = true
+			"synergy":                           # 시너지 목록, 상점, 쌓인 상태 표시, 왕의 무게
+				fresh(2, 4, "shop")
+				m.run.shards = 60
+				m.run.equip = ["saw_dagger", "rusty_hook", "leech_jar", "bone_saw", "ember_coal", "torch", "thunder_drum", ""]
+				m.run.store = ["king_weight", "snow_globe", "", ""]
+				m.run.shop = [{"id": "red_shears", "sold": false}, {"id": "tar_flask", "sold": false}, {"id": "frozen_tear", "sold": false}, {"id": "whetstone", "sold": true}]
+				m.to_table()
+				m._reveal()
+				await frames(12)
+				m.hud.card = 0
+				m.hud.refresh()
+				await frames(3)
+				await shot("syn_shop")
+				m.hud.sel = ["equip", 0]
+				m.hud.refresh()
+				await frames(3)
+				await shot("syn_info")
+				m.run.phase = "prep"
+				m.run.act = 3
+				m.act("start")
+				m.fight.hp = 40
+				await frames(4)
+				for i in 3:                    # 전투는 화면 없이 앞으로 감고 몇 장만 찍는다
+					for k in 60 * 3:
+						m.fight.step(m.ai.think())
+					await frames(4)
+					await shot("syn_fight_%d" % i)
+				fresh()
+				m.run.equip = ["king_weight", "saw_dagger", "torch", "", "", "", "", ""]
+				m.to_table()
+				await frames(8)
+				await shot("syn_king")
 			"table":
 				fresh()
 				await frames(50)

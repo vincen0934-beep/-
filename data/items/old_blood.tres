@@ -8,7 +8,8 @@ id = "old_blood"
 name = "묵은 피 한 병"
 rarity = "희귀"
 price = 14
-desc = "전투를 시작할 때 체력 5를 회복한다. [묘지기 등불과 함께: 밤샘]"
+desc = "전투를 시작할 때 체력 5를 회복한다."
+traits = Array[String](["blood", "holy"])
 effect = "sip"
 p = {
 "heal": 5

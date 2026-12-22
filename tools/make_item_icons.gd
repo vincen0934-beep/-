@@ -1,6 +1,6 @@
 extends SceneTree
 ## Sculta 로 만든 새 장비 모델(models/items/<이름>.glb)을 찍어 images/items/<이름>.png 를 만든다.
-## xvfb-run godot --rendering-driver opengl3 --path . -s res://tools/make_item_icons.gd
+## xvfb-run godot --rendering-driver opengl3 --path . -s res://tools/make_item_icons.gd [-- 이름...]
 func _initialize() -> void:
 	go()
 
@@ -35,6 +35,8 @@ func go() -> void:
 		if not f.ends_with(".glb"):
 			continue
 		var id := f.get_basename()
+		if not OS.get_cmdline_user_args().is_empty() and not id in OS.get_cmdline_user_args():
+			continue
 		var n: Node3D = load("res://models/items/" + f).instantiate()
 		vp.add_child(n)
 		await process_frame

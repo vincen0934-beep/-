@@ -12,21 +12,46 @@ const REROLL_PRICE := 3
 const SKIP_SHARDS := 4
 const PACT_SHARDS := 10                   # 눈을 내주면 받는 영혼 조각
 const TACTICS := {"charge": "돌격", "guard": "수비", "hunt": "사냥"}
-## 함께 끼면 서로 받쳐 주는 장비 두 개. 둘 다 장비 칸에 있으면 켜진다 (보관함은 안 된다)
+## 나올 확률의 무게. 전설은 한 판에 볼까 말까 하다
+const WEIGHT := {"일반": 1.0, "희귀": 0.55, "저주": 0.4, "전설": 0.02}
+const KING := "king_weight"
+## 장비, 시너지, 숨은 조합이 mods 로 더하는 특별한 수치 (모두 0 에서 시작해 더해진다. 쓰는 곳은 scripts/combat/fight.gd)
+const EXTRA := {
+	"bleed_hit": 0, "bleed_need": 0, "burst": 0.0, "burst_heal": 0, "burst_splash": 0.0,       # 출혈: 타격당, 일찍 터짐, 터지는 피해, 회복, 번짐
+	"poison_hit": 0.0, "poison_dmg": 0, "poison_amp": 0.0,                                      # 독: 타격당 초, 피해, 받는 피해 증가
+	"burn_hit": 0, "burn_max": 0, "burn_dmg": 0, "burn_boom": 0, "burn_atk": 0, "burn_weak": 0.0,   # 화상
+	"chill_hit": 0, "chill_need": 0, "freeze_time": 0.0, "shatter": 0.0,                        # 냉기와 빙결
+	"bolt_dmg": 0, "bolt_jump": 0, "bolt_fast": 0, "bolt_stun": 0.0, "bolt_chill": 0,           # 벼락
+	"crit_mul": 0.0, "exec_kill": 0.0, "first_dmg": 0.0, "open_dmg": 0.0, "open_crit": 0.0,     # 마무리와 빈틈 (exec_kill 은 큰 쪽 하나)
+	"ward": 0, "block_wave": 0, "echo_fast": 0, "start_fast": 0.0,                              # 보호막, 방패 파동, 태엽
+	"regen": 0, "heal_add": 0, "heal_kill": 0, "revive": 0,                                     # 회복
+	"soul": 0, "soul_start": 0, "low_dmg": 0.0, "low_fast": 0.0}                                # 묘지, 저주
+## 숨은 조합: 두 장비를 모두 갖고 있으면 (장비 칸이든 보관함이든) 켜진다. 게임 어디에도 힌트를 적지 않는다.
+## 켜지는 순간 처음 이름이 드러난다. mods 는 위의 수치, fx 는 효과를 통째로 바꾼다.
 const SETS := [
-	{"id": "hooked_saw", "name": "갈고리 톱니", "items": ["saw_dagger", "rusty_hook"], "desc": "톱니 단검의 출혈이 적중 2회마다 걸린다."},
-	{"id": "blood_rite", "name": "피의 의식", "items": ["blood_thread", "blood_chalice"], "desc": "피 묻은 실의 회복이 4로 늘고 재사용이 1초가 된다."},
-	{"id": "plague", "name": "역병", "items": ["viper_fang", "rot_censer"], "desc": "독이 1초마다 2씩 들어간다."},
-	{"id": "broken_mirror", "name": "깨진 거울", "items": ["crow_feather", "glass_heart"], "desc": "치명타율이 10%p 더 늘어난다."},
-	{"id": "behead", "name": "참수", "items": ["hangman_hood", "hunter_eye"], "desc": "체력 35% 이하인 일반 적에게 치명타가 터지면 그대로 목이 떨어진다."},
-	{"id": "bell_ringer", "name": "종지기", "items": ["sauce_shield", "cracked_bell"], "desc": "성종이 방어 2회마다 울리고 피해가 16이 된다."},
-	{"id": "penitent", "name": "고행자", "items": ["thorn_rim", "rosary"], "desc": "정확히 막을 때마다 체력 3을 회복한다 (묵주의 재사용과 따로)."},
-	{"id": "hanged_shade", "name": "목매단 그림자", "items": ["gallows_rope", "shade_cloak"], "desc": "교수대 밧줄의 피해가 16, 재사용이 0.5초가 된다."},
-	{"id": "pickpocket", "name": "소매치기", "items": ["shadow_knife", "old_boots"], "desc": "그림자 단도의 추가 피해가 12가 된다."},
-	{"id": "blood_crown", "name": "피의 왕관", "items": ["hungry_crown", "martyr_spike"], "desc": "적을 쓰러뜨릴 때마다 체력 4를 회복한다."},
-	{"id": "clock_coffin", "name": "태엽 관", "items": ["coffin_nail", "clock_heart"], "desc": "태엽 심장이 3타마다 울리고, 장의사의 못이 8까지 쌓인다."},
-	{"id": "vigil", "name": "밤샘", "items": ["grave_lantern", "old_blood"], "desc": "등불의 회복이 3, 묵은 피의 회복이 10이 된다."},
-	{"id": "ash_wax", "name": "잿빛 밀랍", "items": ["ash_armor", "cold_wax"], "desc": "식은 촛농의 방어가 16초 동안 간다."},
+	{"id": "hooked_saw", "name": "갈고리 톱니", "items": ["saw_dagger", "rusty_hook"], "desc": "타격마다 출혈이 1 더 쌓인다.", "mods": {"bleed_hit": 1}},
+	{"id": "blood_rite", "name": "피의 의식", "items": ["blood_thread", "blood_chalice"], "desc": "출혈이 터질 때마다 체력 3을 회복한다.", "mods": {"burst_heal": 3}},
+	{"id": "plague", "name": "검은 죽음", "items": ["viper_fang", "rot_censer"], "desc": "독 피해가 1 늘어난다.", "mods": {"poison_dmg": 1}},
+	{"id": "broken_mirror", "name": "깨진 거울", "items": ["crow_feather", "glass_heart"], "desc": "치명타율이 10%p 늘어난다.", "mods": {"crit": 0.10}},
+	{"id": "behead", "name": "참수", "items": ["hangman_hood", "hunter_eye"], "desc": "체력 35% 이하인 일반 적에게 치명타가 터지면 그대로 목이 떨어진다.", "mods": {"exec_kill": 0.35}},
+	{"id": "bell_ringer", "name": "종지기", "items": ["sauce_shield", "cracked_bell"], "desc": "방어 2회마다 성종이 울려 주변 적에게 피해 16을 준다.", "fx": {"bell": {"every": 2, "dmg": 16, "rad": 5.0}}},
+	{"id": "penitent", "name": "고행자", "items": ["thorn_rim", "rosary"], "desc": "정확히 막을 때마다 체력 3을 회복한다.", "fx": {"penitent": {"heal": 3}}},
+	{"id": "hanged_shade", "name": "목매단 그림자", "items": ["gallows_rope", "shade_cloak"], "desc": "회피에 성공하면 공격한 적에게 피해 16을 준다. 재사용 0.5초.", "fx": {"noose": {"dmg": 16, "cd": 0.5}}},
+	{"id": "pickpocket", "name": "소매치기", "items": ["shadow_knife", "old_boots"], "desc": "구르고 나서 1초 안에 치는 첫 공격의 공격력이 12 늘어난다.", "fx": {"backstab": {"dmg": 12, "time": 1.0}}},
+	{"id": "blood_crown", "name": "피의 왕관", "items": ["hungry_crown", "martyr_spike"], "desc": "적을 쓰러뜨릴 때마다 체력 4를 회복한다.", "mods": {"heal_kill": 4}},
+	{"id": "clock_coffin", "name": "태엽 관", "items": ["coffin_nail", "clock_heart"], "desc": "한 번 더 치는 타격이 2회 빨라지고, 같은 적을 연속으로 타격할 때 공격력이 8까지 쌓인다.", "mods": {"echo_fast": 2}, "fx": {"combo": {"max": 8}}},
+	{"id": "vigil", "name": "밤샘", "items": ["grave_lantern", "old_blood"], "desc": "전투를 시작할 때 체력 10을, 적을 쓰러뜨릴 때 2를 회복한다.", "mods": {"heal_kill": 2}, "fx": {"sip": {"heal": 10}}},
+	{"id": "ash_wax", "name": "잿빛 밀랍", "items": ["ash_armor", "cold_wax"], "desc": "전투 시작 후 16초 동안 방어력이 3 늘어난다.", "fx": {"wax": {"time": 16.0, "armor": 3}}},
+	{"id": "steam", "name": "김 서린 눈물", "items": ["frozen_tear", "ember_coal"], "desc": "얼어붙은 적에게 주는 직접 피해가 50% 늘어난다.", "mods": {"shatter": 0.5}},
+	{"id": "sky_debt", "name": "하늘의 빚", "items": ["lightning_rod", "storm_bottle"], "desc": "벼락 피해가 4 늘어난다.", "mods": {"bolt_dmg": 4}},
+	{"id": "witch_hunt", "name": "마녀 사냥", "items": ["tar_flask", "torch"], "desc": "타격마다 화상이 1 더 쌓이고, 화상 피해가 1 늘어난다.", "mods": {"burn_hit": 1, "burn_dmg": 1}},
+	{"id": "silent_convict", "name": "말 없는 죄수", "items": ["iron_mask", "liar_tongue"], "desc": "방어력이 2 늘어난다.", "mods": {"armor": 2}},
+	{"id": "both_sides", "name": "양쪽에 건 내기", "items": ["devil_coin", "saint_finger"], "desc": "직접 공격 피해가 15%, 치명타율이 8%p 늘어난다.", "mods": {"dmg": 0.15, "crit": 0.08}},
+	{"id": "lost_beat", "name": "멈춘 박자", "items": ["broken_watch", "metronome"], "desc": "공격 간격이 10% 짧아진다.", "mods": {"interval": -0.10}},
+	{"id": "far_side", "name": "잔의 뒷면", "items": ["skull_cup", "holy_water"], "desc": "전투 중 모든 회복이 1 늘어난다.", "mods": {"heal_add": 1}},
+	{"id": "rat_feast", "name": "쥐들의 만찬", "items": ["rat_tail", "moldy_bread"], "desc": "최대 체력이 8 늘어난다.", "mods": {"max_hp": 8}},
+	{"id": "winter_thunder", "name": "겨울 천둥", "items": ["snow_globe", "thunder_drum"], "desc": "벼락에 맞은 적에게 냉기 2가 쌓인다.", "mods": {"bolt_chill": 2}},
+	{"id": "cold_funeral", "name": "식은 장례", "items": ["mourning_veil", "lead_heart"], "desc": "전투마다 피해를 8까지 대신 받는 보호막을 두르고 시작한다.", "mods": {"ward": 8}},
 ]
 
 var name := "잿불"
@@ -55,6 +80,7 @@ var last_heal := 0
 var wins := 0
 var seen_items := {}                       # 이번 판에 나온 적 있는 장비 (도감용)
 var killed_by := ""
+var duos := {}                              # 이번 판에 이미 알린 숨은 조합
 
 
 func start(s: int, nm := "잿불") -> void:
@@ -75,45 +101,31 @@ func max_hp() -> int:
 	return int(combat_stats()["max_hp"])
 
 
-func combat_stats(eq := equip) -> Dictionary:
+# hidden = 숨은 조합까지 셈한다 (비교 화면은 숨긴다: 미리 알려 주지 않는다)
+func combat_stats(eq := equip, hidden := true) -> Dictionary:
 	var s := BASE.duplicate()
 	s["dmg"] = 1.0
+	s.merge(EXTRA)
 	var fx := {}
 	var mul := {"speed": 1.0, "interval": 1.0, "dodge_cd": 1.0}
-	for id in eq:
-		if id == "":
-			continue
+	for id in worn(eq):
 		var it := DB.item(id)
-		for k in it.mods:
-			if mul.has(k):
-				mul[k] += it.mods[k]
-			else:
-				s[k] += it.mods[k]
+		_add_mods(s, mul, it.mods)
 		if it.effect != "":
 			fx[it.effect] = it.p
-	var on := sets_on(eq)
-	if not on.is_empty():                      # 조합은 원래 수치를 바꾸므로 복사본을 고친다
-		for k in fx:
-			fx[k] = fx[k].duplicate()
-	for id in on:
-		match id:
-			"hooked_saw": fx["bleed"]["every"] = 2
-			"blood_rite": fx["leech"]["heal"] = 4; fx["leech"]["cd"] = 1.0
-			"plague": fx["plague"] = {"dmg": 2, "every": 1.0}
-			"broken_mirror": s["crit"] += 0.10
-			"behead": fx["behead"] = {"at": 0.35}
-			"bell_ringer": fx["bell"]["every"] = 2; fx["bell"]["dmg"] = 16
-			"penitent": fx["penitent"] = {"heal": 3}
-			"hanged_shade": fx["noose"]["dmg"] = 16; fx["noose"]["cd"] = 0.5
-			"pickpocket": fx["backstab"]["dmg"] = 12
-			"blood_crown": fx["feast"] = {"heal": 4}
-			"clock_coffin": fx["echo"]["every"] = 3; fx["combo"]["max"] = 8
-			"vigil": fx["lantern"]["heal"] = 3; fx["sip"]["heal"] = 10
-			"ash_wax": fx["wax"]["time"] = 16.0
+	var c := Traits.count(worn(eq))
+	for k in c:
+		for i in Traits.tier(k, c[k]):
+			_add_mods(s, mul, Traits.LIST[k]["tiers"][i]["mods"])
+	if hidden:
+		for id in sets_on():
+			var st := set_def(id)
+			_add_mods(s, mul, st.get("mods", {}))
+			fx.merge(st.get("fx", {}), true)
 	if pact:                                   # 눈을 내준 값: 남은 눈이 더 날카롭다
 		s["crit"] += 0.15
 	for k in mul:
-		s[k] = float(s[k]) * mul[k]
+		s[k] = float(s[k]) * maxf(mul[k], 0.35)
 	if boons.has("love"):
 		s["max_hp"] += 10
 	s["max_hp"] = maxi(1, int(s["max_hp"]))
@@ -126,6 +138,21 @@ func combat_stats(eq := equip) -> Dictionary:
 	s["boons"] = b
 	s["hp"] = mini(hp, s["max_hp"])
 	return s
+
+
+func _add_mods(s: Dictionary, mul: Dictionary, mods: Dictionary) -> void:
+	for k in mods:
+		if mul.has(k):
+			mul[k] += mods[k]
+		elif k == "exec_kill":
+			s[k] = maxf(s[k], mods[k])
+		else:
+			s[k] += mods[k]
+
+
+## 실제로 힘을 내는 장비. 왕의 무게를 끼면 그것 하나뿐이다
+static func worn(eq: Array) -> Array:
+	return [KING] if KING in eq else eq.filter(func(id): return id != "")
 
 
 func _clamp_hp() -> void:
@@ -194,6 +221,16 @@ func gain(id: String) -> bool:
 	if owns(id):
 		return false
 	seen_items[id] = true
+	if id == KING:                             # 끼는 순간 다른 장비가 멎으므로 보관함에 먼저 넣는다
+		var k := free_slot(store)
+		var e := free_slot(equip)
+		if k < 0 and e >= 0:                   # 보관함이 찼으면 하나를 장비 칸으로 옮겨 자리를 낸다
+			k = 0
+			equip[e] = store[0]
+		if k >= 0:
+			store[k] = id
+			_clamp_hp()
+			return true
 	var i := free_slot(equip)
 	if i >= 0:
 		equip[i] = id
@@ -326,7 +363,7 @@ func _draw(n: int, rare := false, only := "") -> Array:
 			pool.append(id)
 	var out := []
 	if rare:
-		var r := pool.filter(func(x): return DB.item(x).rarity != "일반")
+		var r := pool.filter(func(x): return DB.item(x).rarity in ["희귀", "저주"])
 		if not r.is_empty():
 			out.append(r[rng.randi() % r.size()])
 	while out.size() < n:
@@ -335,11 +372,11 @@ func _draw(n: int, rare := false, only := "") -> Array:
 			break
 		var total := 0.0
 		for x in rest:
-			total += {"일반": 1.0, "희귀": 0.55, "저주": 0.4}[DB.item(x).rarity]
+			total += WEIGHT[DB.item(x).rarity]
 		var k := rng.randf() * total
 		var pick: String = rest[-1]
 		for x in rest:
-			k -= {"일반": 1.0, "희귀": 0.55, "저주": 0.4}[DB.item(x).rarity]
+			k -= WEIGHT[DB.item(x).rarity]
 			if k <= 0.0:
 				pick = x
 				break
@@ -511,7 +548,7 @@ func _leave_pact() -> void:
 
 # ================================================================ 저장
 const KEYS := ["name", "seed_value", "hp", "shards", "equip", "store", "boons", "act", "stage", "phase", "tactic", "elite", "loot", "pending",
-	"pending_from", "boon_offer", "shop", "healed", "rerolls", "pact", "pact_done", "last_gain", "last_heal", "wins", "seen_items", "killed_by"]
+	"pending_from", "boon_offer", "shop", "healed", "rerolls", "pact", "pact_done", "last_gain", "last_heal", "wins", "seen_items", "killed_by", "duos"]
 
 
 func to_dict() -> Dictionary:
@@ -544,8 +581,8 @@ func from_dict(d: Dictionary) -> void:
 
 # ================================================================ 비교 (장비를 바꾸면 무엇이 달라지는가)
 func compare(eq_after: Array) -> Array:
-	var a := combat_stats()
-	var b := combat_stats(eq_after)
+	var a := combat_stats(equip, false)
+	var b := combat_stats(eq_after, false)
 	var out := []
 	for p in [["max_hp", "최대 체력", "%d"], ["atk", "공격력", "%d"], ["armor", "방어력", "%d"], ["interval", "공격 간격", "%.2f초"], ["dodge_cd", "회피 대기", "%.2f초"]]:
 		if not is_equal_approx(float(a[p[0]]), float(b[p[0]])):
@@ -557,13 +594,12 @@ func compare(eq_after: Array) -> Array:
 	return out
 
 
-# ================================================================ 조합
-func sets_on(eq := equip) -> Array:
-	var out := []
-	for st in SETS:
-		if st["items"].all(func(i): return i in eq):
-			out.append(st["id"])
-	return out
+# ================================================================ 숨은 조합
+## 두 장비를 모두 갖고 있으면 켜진다 (장비 칸, 보관함 모두)
+func sets_on() -> Array:
+	if KING in equip:
+		return []
+	return SETS.filter(func(st): return st["items"].all(func(i): return i in equip or i in store)).map(func(st): return st["id"])
 
 
 static func set_def(id: String) -> Dictionary:
@@ -572,6 +608,3 @@ static func set_def(id: String) -> Dictionary:
 			return st
 	return {}
 
-
-static func sets_with(item_id: String) -> Array:
-	return SETS.filter(func(st): return item_id in st["items"])

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_ny683"]
+
+[resource]
+script = ExtResource("1_ny683")
+id = "thunder_drum"
+name = "천둥 북"
+rarity = "희귀"
+price = 14
+desc = "벼락에 맞은 일반 적이 0.4초 기절한다. 공격력이 1 늘어난다."
+traits = Array[String](["storm", "grave"])
+mods = {
+"atk": 1,
+"bolt_stun": 0.4
+}

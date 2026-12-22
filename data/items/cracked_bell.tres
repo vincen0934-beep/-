@@ -8,7 +8,8 @@ id = "cracked_bell"
 name = "금 간 성종"
 rarity = "희귀"
 price = 14
-desc = "방어에 3회 성공할 때마다 종이 울려 주변 적에게 피해 12를 준다. 보스에게도 통한다. [종지기 방패와 함께: 종지기]"
+desc = "방어에 3회 성공할 때마다 종이 울려 주변 적에게 피해 12를 준다. 보스에게도 통한다."
+traits = Array[String](["holy", "wall"])
 effect = "bell"
 p = {
 "dmg": 12,

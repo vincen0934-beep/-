@@ -6,7 +6,8 @@
 script = ExtResource("1_egqek")
 id = "shadow_knife"
 name = "그림자 단도"
-desc = "구르고 나서 1초 안에 치는 첫 공격의 공격력이 6 늘어난다. [낡은 군화와 함께: 소매치기]"
+desc = "구르고 나서 1초 안에 치는 첫 공격의 공격력이 6 늘어난다. 구르기는 사냥만 쓸 수 있다."
+traits = Array[String](["shade", "blood"])
 effect = "backstab"
 p = {
 "dmg": 6,

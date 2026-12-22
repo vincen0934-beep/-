@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_3g8d5"]
+
+[resource]
+script = ExtResource("1_3g8d5")
+id = "torch"
+name = "마녀 사냥 횃불"
+desc = "불타는 적을 타격하면 공격력이 2 늘어난다."
+traits = Array[String](["ember", "storm"])
+mods = {
+"burn_atk": 2
+}

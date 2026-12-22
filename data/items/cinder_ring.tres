@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_qq8ws"]
+
+[resource]
+script = ExtResource("1_qq8ws")
+id = "cinder_ring"
+name = "잿불 반지"
+rarity = "희귀"
+price = 14
+desc = "치명타율이 6%p 늘고, 화상이 2 더 쌓인다."
+traits = Array[String](["ember", "reaper"])
+mods = {
+"burn_max": 2,
+"crit": 0.06
+}

@@ -7,10 +7,11 @@ func save(r: Resource, dir: String) -> void:
 	ResourceSaver.save(r, "res://data/%s/%s.tres" % [dir, r.id])
 
 
-func item(id: String, name: String, rarity: String, desc: String, mods := {}, effect := "", p := {}) -> void:
+func item(id: String, name: String, rarity: String, traits: Array, desc: String, mods := {}, effect := "", p := {}) -> void:
 	var r := ItemDef.new()
 	r.id = id; r.name = name; r.rarity = rarity; r.desc = desc; r.mods = mods; r.effect = effect; r.p = p
-	r.price = {"일반": 8, "희귀": 14, "저주": 6}[rarity]
+	r.traits.assign(traits)
+	r.price = {"일반": 8, "희귀": 14, "저주": 6, "전설": 60}[rarity]
 	save(r, "items")
 
 
@@ -38,8 +39,8 @@ func enc(id: String, title: String, units: Array, v := {}) -> void:
 	r.id = id; r.title = title
 	if not v.get("boss", false):
 		var ramp := 1.0 + 0.03 * (int(id[3]) - 1) if id[1] == "3" else 1.0     # 3막은 막 안에서도 갈수록 세진다
-		r.hp_mul = {"1": 1.0, "2": 1.9, "3": 2.05}[id[1]] * ramp
-		r.dmg_mul = {"1": 1.0, "2": 1.85, "3": 1.85}[id[1]] * ramp
+		r.hp_mul = {"1": 1.05, "2": 2.3, "3": 2.85}[id[1]] * ramp
+		r.dmg_mul = {"1": 1.0, "2": 2.0, "3": 2.15}[id[1]] * ramp
 	for k in v:                                # 따로 적은 값이 막 기본값보다 앞선다
 		r.set(k, v[k])
 	for u in units:
@@ -49,46 +50,81 @@ func enc(id: String, title: String, units: Array, v := {}) -> void:
 
 func _initialize() -> void:
 	# ------------------------------------------------ 장비
-	item("saw_dagger", "톱니 단검", "일반", "적중 3회마다 대상에게 4초간 초당 2의 출혈을 건다. 다시 걸면 남은 시간에 4초가 더해진다 (최대 12초, 돌격의 출혈과도 겹친다). [녹슨 쇠갈고리와 함께: 갈고리 톱니]", {}, "bleed", {"every": 3, "time": 4.0, "dps": 2})
-	item("blood_thread", "피 묻은 실", "희귀", "출혈 중인 적을 직접 타격하면 체력 2를 회복한다. 재사용 2초. [피의 성배와 함께: 피의 의식]", {}, "leech", {"heal": 2, "cd": 2.0})
-	item("sauce_shield", "종지기 방패", "일반", "방어에 성공하면 공격자에게 피해 4를 준다. 재사용 1초. [금 간 성종과 함께: 종지기]", {}, "reflect", {"dmg": 4, "cd": 1.0})
-	item("cracked_bell", "금 간 성종", "희귀", "방어에 3회 성공할 때마다 종이 울려 주변 적에게 피해 12를 준다. 보스에게도 통한다. [종지기 방패와 함께: 종지기]", {}, "bell", {"every": 3, "dmg": 12, "rad": 5.0})
-	item("old_boots", "낡은 군화", "일반", "회피 재사용 시간이 25% 줄어든다. [그림자 단도와 함께: 소매치기]", {"dodge_cd": -0.25})
-	item("hunter_eye", "사냥꾼의 눈", "일반", "체력이 35% 이하인 적에게 주는 직접 공격 피해가 30% 늘어난다. [사형수 두건과 함께: 참수]", {}, "execute", {"at": 0.35, "mul": 0.3})
-	item("ash_armor", "재의 갑옷", "일반", "방어력이 2 늘고 이동 속도가 10% 줄어든다. [식은 촛농과 함께: 잿빛 밀랍]", {"armor": 2, "speed": -0.10})
-	item("coffin_nail", "장의사의 못", "희귀", "같은 적을 연속으로 타격하면 타격당 공격력이 1씩 는다(최대 5). 표적을 바꾸면 사라진다. [태엽 심장과 함께: 태엽 관]", {}, "combo", {"max": 5})
-	item("hungry_crown", "굶주린 왕관", "저주", "직접 공격 피해가 50% 늘지만 전투 중 5초마다 체력이 2 줄어든다. 이것으로 죽지는 않는다. [순교자의 못과 함께: 피의 왕관]", {"dmg": 0.5}, "hunger", {"every": 5.0, "cost": 2})
-	item("glass_heart", "유리 심장", "저주", "치명타율이 30%p 늘고 최대 체력이 10 줄어든다. [까마귀 깃털과 함께: 깨진 거울]", {"crit": 0.30, "max_hp": -10})
-	item("lead_heart", "납 심장", "일반", "최대 체력이 8 늘어난다. 현재 체력은 채워지지 않는다.", {"max_hp": 8})
-	item("whetstone", "무딘 숫돌", "일반", "공격력이 2 늘어난다.", {"atk": 2})
-	item("gallows_rope", "교수대 밧줄", "희귀", "회피에 성공하면 공격한 적에게 피해 8을 준다. 재사용 1초. [그림자 망토와 함께: 목매단 그림자]", {}, "noose", {"dmg": 8, "cd": 1.0})
-	item("broken_compass", "부러진 나침반", "일반", "이동 속도가 15% 늘어난다.", {"speed": 0.15})
-	item("penance_chain", "참회의 사슬", "희귀", "체력이 절반 이하인 동안 공격 간격이 25% 짧아진다.", {}, "penance", {"at": 0.5, "mul": 0.25})
-	item("old_blood", "묵은 피 한 병", "희귀", "전투를 시작할 때 체력 5를 회복한다. [묘지기 등불과 함께: 밤샘]", {}, "sip", {"heal": 5})
-	item("cold_wax", "식은 촛농", "일반", "전투 시작 후 8초 동안 방어력이 3 늘어난다. [재의 갑옷과 함께: 잿빛 밀랍]", {}, "wax", {"time": 8.0, "armor": 3})
-	item("liar_tongue", "거짓말쟁이의 혀", "저주", "방어력이 3 늘지만 공격력이 2 줄어든다.", {"armor": 3, "atk": -2})
-	# 새 장비 (Sculta 모델: models/items/<이름>.glb). 둘씩 짝을 맞추면 조합이 켜진다 (RunState.SETS)
+	item("saw_dagger", "톱니 단검", "일반", ["blood"], "타격할 때마다 출혈을 1 쌓는다. 출혈은 2초마다 1의 피해를 주고, 10이 쌓이면 터지고, 15가 되면 더 크게 터진다.", {"bleed_hit": 1})
+	item("blood_thread", "피 묻은 실", "희귀", ["blood", "holy"], "출혈 중인 적을 직접 타격하면 체력 2를 회복한다. 재사용 2초.", {}, "leech", {"heal": 2, "cd": 2.0})
+	item("sauce_shield", "종지기 방패", "일반", ["wall", "holy"], "방어에 성공하면 공격자에게 피해 4를 준다. 재사용 1초.", {}, "reflect", {"dmg": 4, "cd": 1.0})
+	item("cracked_bell", "금 간 성종", "희귀", ["holy", "wall"], "방어에 3회 성공할 때마다 종이 울려 주변 적에게 피해 12를 준다. 보스에게도 통한다.", {}, "bell", {"every": 3, "dmg": 12, "rad": 5.0})
+	item("old_boots", "낡은 군화", "일반", ["shade", "clock"], "회피 재사용 시간이 25% 줄어든다. 회피는 사냥만 쓸 수 있다.", {"dodge_cd": -0.25})
+	item("hunter_eye", "사냥꾼의 눈", "일반", ["reaper"], "체력이 35% 이하인 적에게 주는 직접 공격 피해가 30% 늘어난다.", {}, "execute", {"at": 0.35, "mul": 0.3})
+	item("ash_armor", "재의 갑옷", "일반", ["wall", "ember"], "방어력이 2 늘고 이동 속도가 10% 줄어든다.", {"armor": 2, "speed": -0.10})
+	item("coffin_nail", "장의사의 못", "희귀", ["grave", "clock"], "같은 적을 연속으로 타격하면 타격당 공격력이 1씩 는다(최대 5). 표적을 바꾸면 사라진다.", {}, "combo", {"max": 5})
+	item("hungry_crown", "굶주린 왕관", "저주", ["curse", "reaper"], "직접 공격 피해가 50% 늘지만 전투 중 5초마다 체력이 2 줄어든다. 이것으로 죽지는 않는다.", {"dmg": 0.5}, "hunger", {"every": 5.0, "cost": 2})
+	item("glass_heart", "유리 심장", "저주", ["curse", "reaper"], "치명타율이 30%p 늘고 최대 체력이 10 줄어든다.", {"crit": 0.30, "max_hp": -10})
+	item("lead_heart", "납 심장", "일반", ["wall", "plague"], "최대 체력이 8 늘어난다. 현재 체력은 채워지지 않는다.", {"max_hp": 8})
+	item("whetstone", "무딘 숫돌", "일반", ["blood", "ember"], "공격력이 2 늘어난다.", {"atk": 2})
+	item("gallows_rope", "교수대 밧줄", "희귀", ["shade", "grave"], "회피에 성공하면 공격한 적에게 피해 8을 준다. 재사용 1초. 회피는 사냥만 쓸 수 있다.", {}, "noose", {"dmg": 8, "cd": 1.0})
+	item("broken_compass", "부러진 나침반", "일반", ["shade", "storm"], "이동 속도가 15% 늘어난다.", {"speed": 0.15})
+	item("penance_chain", "참회의 사슬", "희귀", ["curse", "clock"], "체력이 절반 이하인 동안 공격 간격이 25% 짧아진다.", {}, "penance", {"at": 0.5, "mul": 0.25})
+	item("old_blood", "묵은 피 한 병", "희귀", ["blood", "holy"], "전투를 시작할 때 체력 5를 회복한다.", {}, "sip", {"heal": 5})
+	item("cold_wax", "식은 촛농", "일반", ["frost", "wall"], "전투 시작 후 8초 동안 방어력이 3 늘어난다.", {}, "wax", {"time": 8.0, "armor": 3})
+	item("liar_tongue", "거짓말쟁이의 혀", "저주", ["curse", "plague"], "방어력이 3 늘지만 공격력이 2 줄어든다.", {"armor": 3, "atk": -2})
+	# 새 장비 (Sculta 모델: models/items/<이름>.glb). 계열은 scripts/data/traits.gd, 숨은 조합은 RunState.SETS
 	# 출혈
-	item("rusty_hook", "녹슨 쇠갈고리", "일반", "출혈 중인 적을 직접 타격하면 공격력이 2 늘어난다. [톱니 단검과 함께: 갈고리 톱니]", {}, "hook", {"dmg": 2})
-	item("blood_chalice", "피의 성배", "희귀", "출혈 중인 적이 쓰러지면 가까운 적들에게 피가 번져 4초 출혈을 걸고, 체력 2를 회복한다. [피 묻은 실과 함께: 피의 의식]", {}, "spread", {"rad": 4.0, "time": 4.0, "heal": 2})
+	item("rusty_hook", "녹슨 쇠갈고리", "일반", ["blood", "reaper"], "출혈 중인 적을 직접 타격하면 공격력이 2 늘어난다.", {}, "hook", {"dmg": 2})
+	item("blood_chalice", "피의 성배", "희귀", ["blood", "grave"], "출혈 중인 적이 쓰러지면 가까운 적들에게 피가 번져 출혈 4를 쌓고, 체력 2를 회복한다.", {}, "spread", {"rad": 4.0, "add": 4, "heal": 2})
 	# 독
-	item("viper_fang", "독사 송곳니", "일반", "치명타가 터지면 대상에게 6초 독을 건다 (독에 걸린 적은 공격이 약해진다). [썩은 향로와 함께: 역병]", {"crit": 0.05}, "venom", {"time": 6.0})
-	item("rot_censer", "썩은 향로", "희귀", "독에 걸린 적은 모든 피해를 25% 더 받는다. 돌격과 잘 맞는다. [독사 송곳니와 함께: 역병]", {}, "rot", {"mul": 0.25})
+	item("viper_fang", "독사 송곳니", "일반", ["plague", "reaper"], "치명타율이 5%p 늘고, 치명타가 터지면 6초 독을 건다 (독에 걸린 적은 공격이 약해진다).", {"crit": 0.05}, "venom", {"time": 6.0})
+	item("rot_censer", "썩은 향로", "희귀", ["plague", "grave"], "독에 걸린 적은 모든 피해를 25% 더 받는다. 돌격과 잘 맞는다.", {}, "rot", {"mul": 0.25})
 	# 치명타
-	item("crow_feather", "까마귀 깃털", "일반", "치명타율이 12%p 늘어난다. [유리 심장과 함께: 깨진 거울]", {"crit": 0.12})
-	item("hangman_hood", "사형수 두건", "희귀", "치명타 피해가 1.8배에서 2.4배로 늘어난다. [사냥꾼의 눈과 함께: 참수]", {}, "headsman", {"mul": 0.6})
+	item("crow_feather", "까마귀 깃털", "일반", ["reaper", "storm"], "치명타율이 12%p 늘어난다.", {"crit": 0.12})
+	item("hangman_hood", "사형수 두건", "희귀", ["reaper", "shade"], "치명타 피해가 1.8배에서 2.4배로 늘어난다.", {}, "headsman", {"mul": 0.6})
 	# 방패
-	item("thorn_rim", "가시 방패테", "일반", "정확히 막으면(패리) 공격자에게 피해 6을 준다. 수비와 잘 맞는다. [수도사의 묵주와 함께: 고행자]", {}, "thorn", {"dmg": 6})
-	item("rosary", "수도사의 묵주", "희귀", "방어에 성공하면 체력 1을 회복한다. 재사용 1.5초. [가시 방패테와 함께: 고행자]", {"armor": 1}, "rosary", {"heal": 1, "cd": 1.5})
+	item("thorn_rim", "가시 방패테", "일반", ["wall", "blood"], "정확히 막으면(패리) 공격자에게 피해 6을 준다. 수비와 잘 맞는다.", {}, "thorn", {"dmg": 6})
+	item("rosary", "수도사의 묵주", "희귀", ["holy"], "방어력이 1 늘고, 방어에 성공하면 체력 1을 회복한다. 재사용 1.5초.", {"armor": 1}, "rosary", {"heal": 1, "cd": 1.5})
 	# 구르기 (사냥)
-	item("shade_cloak", "그림자 망토", "희귀", "구르고 나서 1.5초 동안 공격 간격이 40% 짧아진다. 구르기는 사냥만 쓸 수 있다. [교수대 밧줄과 함께: 목매단 그림자]", {}, "shade", {"time": 1.5, "mul": 0.4})
-	item("shadow_knife", "그림자 단도", "일반", "구르고 나서 1초 안에 치는 첫 공격의 공격력이 6 늘어난다. [낡은 군화와 함께: 소매치기]", {}, "backstab", {"dmg": 6, "time": 1.0})
+	item("shade_cloak", "그림자 망토", "희귀", ["shade", "frost"], "구르고 나서 1.5초 동안 공격 간격이 40% 짧아진다. 구르기는 사냥만 쓸 수 있다.", {}, "shade", {"time": 1.5, "mul": 0.4})
+	item("shadow_knife", "그림자 단도", "일반", ["shade", "blood"], "구르고 나서 1초 안에 치는 첫 공격의 공격력이 6 늘어난다. 구르기는 사냥만 쓸 수 있다.", {}, "backstab", {"dmg": 6, "time": 1.0})
 	# 피를 대가로
-	item("martyr_spike", "순교자의 못", "저주", "공격력이 2 늘고, 체력이 절반 이하인 동안 직접 공격 피해가 30% 더 늘지만 최대 체력이 8 줄어든다. [굶주린 왕관과 함께: 피의 왕관]", {"atk": 2, "max_hp": -8}, "martyr", {"at": 0.5, "mul": 0.3})
+	item("martyr_spike", "순교자의 못", "저주", ["curse", "holy"], "공격력이 2 늘고, 체력이 절반 이하인 동안 직접 공격 피해가 30% 더 늘지만 최대 체력이 8 줄어든다.", {"atk": 2, "max_hp": -8}, "martyr", {"at": 0.5, "mul": 0.3})
 	# 연타
-	item("clock_heart", "태엽 심장", "희귀", "직접 타격 5회마다 태엽이 한 번 더 쳐서 그 타격의 절반만큼 피해를 더 준다. [장의사의 못과 함께: 태엽 관]", {}, "echo", {"every": 5, "mul": 0.5})
+	item("clock_heart", "태엽 심장", "희귀", ["clock"], "직접 타격 5회마다 태엽이 한 번 더 쳐서 그 타격의 절반만큼 피해를 더 준다.", {}, "echo", {"every": 5, "mul": 0.5})
 	# 버티기
-	item("grave_lantern", "묘지기 등불", "일반", "적을 쓰러뜨릴 때마다 체력 1을 회복한다. [묵은 피 한 병과 함께: 밤샘]", {}, "lantern", {"heal": 1})
+	item("grave_lantern", "묘지기 등불", "일반", ["grave", "ember"], "적을 쓰러뜨릴 때마다 체력 1을 회복한다.", {}, "lantern", {"heal": 1})
+	# ---- 둘째 묶음 (모형: tools/make_item_models.gd). 대부분 수치(mods)만으로 움직인다. 이름의 뜻은 RunState.EXTRA
+	item("bone_saw", "뼈톱", "일반", ["blood", "grave"], "타격할 때마다 출혈을 1 쌓고 공격력이 1 늘지만, 공격 간격이 6% 길어진다.", {"bleed_hit": 1, "atk": 1, "interval": 0.06})
+	item("leech_jar", "거머리 단지", "희귀", ["blood", "plague"], "적의 출혈이 터질 때마다 체력 3을 회복한다.", {"burst_heal": 3})
+	item("red_shears", "붉은 가위", "희귀", ["blood", "clock"], "타격할 때마다 출혈을 1 쌓고, 출혈이 터지는 피해가 25% 늘어난다.", {"bleed_hit": 1, "burst": 0.25})
+	item("rat_tail", "쥐꼬리 부적", "일반", ["plague", "shade"], "타격할 때마다 3초 독을 건다. 독에 걸린 적은 공격이 20% 약해진다.", {"poison_hit": 3})
+	item("fly_jar", "파리 떼 병", "희귀", ["plague", "curse"], "독 피해가 1 늘어난다.", {"poison_dmg": 1})
+	item("moldy_bread", "곰팡이 핀 빵", "일반", ["plague"], "최대 체력이 6 늘고, 전투 중 5초마다 체력 1을 회복한다.", {"max_hp": 6, "regen": 1})
+	item("ember_coal", "꺼지지 않는 숯", "일반", ["ember"], "타격할 때마다 화상을 1 쌓는다 (최대 5). 화상은 쌓일수록 1초마다 더 크게 타고, 4초 동안 때리지 않으면 꺼진다.", {"burn_hit": 1})
+	item("torch", "마녀 사냥 횃불", "일반", ["ember", "storm"], "불타는 적을 타격하면 공격력이 2 늘어난다.", {"burn_atk": 2})
+	item("tar_flask", "역청 병", "희귀", ["ember", "plague"], "화상 피해가 1 늘어난다.", {"burn_dmg": 1})
+	item("ash_veil", "재의 면사포", "희귀", ["ember", "holy"], "불타는 적에게 받는 피해가 15% 줄어든다.", {"burn_weak": 0.15})
+	item("cinder_ring", "잿불 반지", "희귀", ["ember", "reaper"], "치명타율이 6%p 늘고, 화상이 2 더 쌓인다.", {"crit": 0.06, "burn_max": 2})
+	item("ice_shard", "얼음 송곳", "일반", ["frost"], "타격할 때마다 냉기를 1 쌓는다. 6이 되면 적이 0.8초 얼어붙는다. 한 번 언 적은 잠시 다시 얼지 않는다.", {"chill_hit": 1})
+	item("frozen_tear", "언 눈물", "일반", ["frost", "holy"], "방어력이 1, 최대 체력이 3 늘어난다.", {"armor": 1, "max_hp": 3})
+	item("winter_key", "겨울 열쇠", "희귀", ["frost", "clock"], "적이 0.4초 더 얼어 있고, 공격 간격이 5% 짧아진다.", {"freeze_time": 0.4, "interval": -0.05})
+	item("snow_globe", "눈 덮인 유리구슬", "희귀", ["frost", "storm"], "얼어붙은 적에게 주는 직접 피해가 40% 늘어난다.", {"shatter": 0.4})
+	item("white_mask", "서리 낀 가면", "저주", ["frost", "curse"], "치명타율이 18%p 늘지만 방어력이 1 줄어든다.", {"crit": 0.18, "armor": -1})
+	item("tuning_fork", "소리굽쇠", "일반", ["storm", "clock"], "공격 간격이 7% 짧아진다.", {"interval": -0.07})
+	item("lightning_rod", "피뢰침", "희귀", ["storm", "wall"], "타격 5회마다 벼락이 떨어져 피해 4를 준다. 이미 벼락이 있으면 피해가 4 늘어난다.", {"bolt_dmg": 4})
+	item("storm_bottle", "폭풍을 담은 병", "일반", ["storm"], "공격력이 1 늘고, 벼락이 한 명에게 더 튄다.", {"atk": 1, "bolt_jump": 1})
+	item("thunder_drum", "천둥 북", "희귀", ["storm", "grave"], "벼락에 맞은 일반 적이 0.4초 기절한다. 공격력이 1 늘어난다.", {"bolt_stun": 0.4, "atk": 1})
+	item("broken_watch", "멈춘 회중시계", "희귀", ["clock", "frost"], "전투를 시작하고 8초 동안 공격 간격이 25% 짧아진다.", {"start_fast": 0.25})
+	item("metronome", "미친 메트로놈", "일반", ["clock"], "공격 간격이 5% 짧아지고 이동 속도가 8% 늘어난다.", {"interval": -0.05, "speed": 0.08})
+	item("skull_cup", "해골 잔", "일반", ["grave", "blood"], "적을 쓰러뜨릴 때마다 체력 2를 회복한다.", {"heal_kill": 2})
+	item("grave_dirt", "무덤 흙 한 줌", "일반", ["grave", "wall"], "공격력 1을 얻은 채 전투를 시작하고, 최대 체력이 3 늘어난다.", {"soul_start": 1, "max_hp": 3})
+	item("mourning_veil", "상복 베일", "희귀", ["grave", "shade"], "빈틈을 보인 적에게 주는 직접 피해가 20% 늘어난다.", {"open_dmg": 0.2})
+	item("holy_water", "성수", "일반", ["holy", "frost"], "전투 중 5초마다 체력 1을 회복한다.", {"regen": 1})
+	item("saint_finger", "성인의 손가락뼈", "희귀", ["holy", "grave"], "전투마다 한 번, 쓰러질 공격을 버티고 체력 6으로 일어선다.", {"revive": 6})
+	item("iron_mask", "철가면", "일반", ["wall", "reaper"], "전투마다 피해를 5까지 대신 받는 보호막을 두르고 시작한다.", {"ward": 5})
+	item("tower_door", "부서진 성문", "일반", ["wall"], "방어력이 1, 최대 체력이 6 늘고 이동 속도가 8% 줄어든다.", {"armor": 1, "max_hp": 6, "speed": -0.08})
+	item("smoke_vial", "연막 병", "일반", ["shade", "ember"], "아직 다치지 않은 적을 치는 첫 타격의 피해가 60% 늘어난다.", {"first_dmg": 0.6})
+	item("devil_coin", "악마의 동전", "저주", ["curse", "storm"], "직접 공격 피해가 25% 늘지만 방어력이 2 줄어든다.", {"dmg": 0.25, "armor": -2})
+	item("black_candle", "검은 초", "저주", ["curse", "ember"], "타격할 때마다 화상을 1 쌓고 공격력이 1 늘지만, 최대 체력이 6 줄어든다.", {"burn_hit": 1, "atk": 1, "max_hp": -6})
+	# 전설: 거의 나오지 않는다 (RunState.WEIGHT)
+	item("king_weight", "왕의 무게", "전설", ["king"], "이것을 끼면 다른 장비는 모두 힘을 잃는다. 전투 중 적의 공격을 5번 이어서 맞지 않고 넘기면, 그 전투 동안 왕이 된다.", {}, "king", {"turns": 5, "atk": 3.5, "fast": 0.4, "armor": 8, "crit": 0.25, "heal": 15})
 	# ------------------------------------------------ 가호
 	boon("love", "사랑의 가호", "최대 체력과 현재 체력이 각각 10 늘어난다.", Color(1.0, 0.45, 0.5))
 	boon("patience", "인내의 가호", "전투마다 처음 받는 피해를 1회 무효로 한다.", Color(0.5, 0.75, 1.0))
@@ -96,7 +132,7 @@ func _initialize() -> void:
 	boon("mercy", "자비의 가호", "일반전에서 승리하면 체력을 5 더 회복한다.", Color(0.6, 1.0, 0.6))
 	boon("greed", "탐욕의 가호", "일반전 승리 보상에 영혼 조각 3개를 더한다.", Color(1.0, 0.8, 0.25))
 	boon("courage", "용기의 가호", "적이 하나만 남아 있는 동안 공격력이 2 는다.", Color(1.0, 0.6, 0.2))
-	boon("silence", "침묵의 가호", "회피에 성공하면 다음 직접 공격이 반드시 치명타가 된다. 1회만 쌓인다.", Color(0.75, 0.6, 1.0))
+	boon("silence", "침묵의 가호", "회피에 성공하면 다음 직접 공격이 반드시 치명타가 된다. 1회만 쌓인다. 회피는 사냥만 쓸 수 있다.", Color(0.75, 0.6, 1.0))
 	# ------------------------------------------------ 적: 1막
 	enemy("lancer", "녹슨 창병", {"max_hp": 18, "speed": 1.7, "size": 1.0,
 		"behavior": "멀찍이 서서 창을 뒤로 뺐다가 똑바로 찌른다.", "danger": "찌르기: 바닥에 직선이 그어지고 1.2초 뒤 피해 {thrust}"},
@@ -206,18 +242,18 @@ func _initialize() -> void:
 	enc("a1_3", "이 빠진 대열", [["lancer", -2.5, -4], ["starved", 2.5, -4], ["starved", 0, -3], ["crossbow", 3, -6]], {"hp_mul": 1.2})
 	enc("a1_3e", "도살대", [["butcher", 0, -4]], {"elite": true, "elite_note": "피 냄새: 체력이 절반 아래로 떨어지면 공격 준비와 간격이 30% 빨라진다."})
 	enc("a1_4", "사형집행인의 시종들", [["nailer", -2.5, -4.5], ["hammerer", 2.5, -4.5]], {"hp_mul": 1.1, "dmg_mul": 0.9})
-	enc("a1_boss", "못 박는 자", [["executioner", 0, -4.5]], {"boss": true})
+	enc("a1_boss", "못 박는 자", [["executioner", 0, -4.5]], {"boss": true, "hp_mul": 1.2, "dmg_mul": 1.05})
 	enc("a2_1", "붉은 실", [["spinner", 0, -5.5], ["lancer", -2.5, -4], ["lancer", 2.5, -4]])
 	enc("a2_2", "바느질방", [["maid", -3, -4.5], ["maid", 3, -4.5], ["crossbow", 0, -6]])
 	enc("a2_3", "꿰맨 무리", [["maid", 0, -4], ["starved", -3, -4], ["starved", 3, -4], ["spinner", 0, -6]])
 	enc("a2_3e", "매듭방", [["knotter", 0, -4.5]], {"elite": true, "elite_note": "실타래 껍질: 매듭이 살아 있는 동안 받는 피해가 절반이 된다."})
 	enc("a2_4", "과부의 심부름꾼", [["spinner", -2.5, -5], ["maid", 2.5, -4.5], ["maid", 0, -5.5]])
-	enc("a2_boss", "실을 꿰는 과부", [["widow", 0, -4.5]], {"boss": true})
+	enc("a2_boss", "실을 꿰는 과부", [["widow", 0, -4.5]], {"boss": true, "hp_mul": 1.4, "dmg_mul": 1.15})
 	enc("a3_1", "다시 울리는 종", [["hammerer", -2.5, -4.5], ["nailer", 2.5, -4.5], ["spinner", 0, -6]])
 	enc("a3_2", "손버릇", [["hand", -3, -4], ["hand", 3, -4], ["hand", 0, -5.5]])
 	enc("a3_3", "버릇 나쁜 손들", [["hand", -2.5, -4], ["hand", 2.5, -4], ["crossbow", -3, -6], ["crossbow", 3, -6]])
 	enc("a3_3e", "먼저 온 병사", [["armor", 0, -4.5]], {"elite": true, "elite_note": "되갚음: 네 번 맞을 때마다 곧바로 넓게 되받아친다."})
 	enc("a3_4", "손가락과 망치", [["hand", -3, -4.5], ["hammerer", 0, -5], ["maid", 3, -4.5]])
-	enc("a3_boss", "계약의 주인", [["contract", 0, -4.0]], {"boss": true})
+	enc("a3_boss", "계약의 주인", [["contract", 0, -4.0]], {"boss": true, "hp_mul": 1.6, "dmg_mul": 1.15})
 	print("DATA OK")
 	quit()

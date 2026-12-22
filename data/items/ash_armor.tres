@@ -6,7 +6,8 @@
 script = ExtResource("1_amma1")
 id = "ash_armor"
 name = "재의 갑옷"
-desc = "방어력이 2 늘고 이동 속도가 10% 줄어든다. [식은 촛농과 함께: 잿빛 밀랍]"
+desc = "방어력이 2 늘고 이동 속도가 10% 줄어든다."
+traits = Array[String](["wall", "ember"])
 mods = {
 "armor": 2,
 "speed": -0.1

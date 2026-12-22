@@ -632,10 +632,47 @@ func _event(e: Dictionary) -> void:
 			extra["groove"] = e["n"]
 		"bleed":
 			sfx.play("flesh", -8.0, 1.4)
+		"burst":                               # 쌓인 출혈이 터진다
+			sfx.play("flesh", 4.0, 0.6)
+			shake = maxf(shake, 0.35 if e["big"] else 0.2)
+			ring(e["pos"], 1.6 if e["big"] else 1.1, Color(0.9, 0.03, 0.02))
+			burst(e["pos"], 1.1, Color(0.65, 0.0, 0.0), 34 if e["big"] else 20)
+			text(e["pos"] + Vector2(0, -0.5), "출혈 %d!" % e["dmg"], Color(1, 0.12, 0.08), 1.6 if e["big"] else 1.35)
+		"ignite":
+			burst(e["pos"], 0.7, Color(1, 0.45, 0.05), 8, true)
+		"freeze":
+			sfx.play("clang", -2.0, 1.7)
+			burst(e["pos"], 1.0, Color(0.6, 0.85, 1.0), 18, true)
+			text(e["pos"], "빙결", Color(0.65, 0.9, 1), 1.2)
+		"zap":
+			_flash(e["u"])
+			sfx.play("spike", -3.0, 1.8)
+			for i in 5:                            # 위에서 내리꽂히는 불꽃 줄기
+				burst(e["pos"], 0.4 + 0.7 * i, Color(0.75, 0.8, 1.0), 4, true)
+			text(e["pos"], str(e["dmg"]), Color(0.8, 0.85, 1), 1.1)
+		"ward":
+			sfx.play("clang", -8.0, 1.4)
+			text(fight.pos, "보호막 -%d" % e["n"], Color(0.7, 0.85, 1), 1.0)
+		"wave":
+			ring(fight.pos, 3.5, Color(0.75, 0.8, 0.9))
+		"revive":
+			sfx.play("holy")
+			ring(fight.pos, 2.5, Color(1, 0.9, 0.6))
+			text(fight.pos, "아직이다", Color(1, 0.92, 0.65), 1.6)
+		"turn":
+			text(fight.pos, "%d / 5" % e["n"], Color(1, 0.8, 0.25), 1.1)
+		"king":
+			sfx.play("holy", 4.0, 0.7)
+			sfx.play("boom", 0.0, 0.8)
+			shake = maxf(shake, 0.7)
+			hero.hit_flash(Color(1, 0.8, 0.2))
+			ring(fight.pos, 5.0, Color(1, 0.78, 0.2))
+			burst(fight.pos, 1.2, Color(1, 0.75, 0.2), 40, true)
+			text(fight.pos, "왕이 깨어났다", Color(1, 0.82, 0.25), 1.8)
 		"drip":
-			var pc := Color(0.25, 0.55, 0.1) if e.get("poison", false) else Color(0.5, 0.0, 0.0)
+			var pc := Color(0.25, 0.55, 0.1) if e.get("poison", false) else (Color(1, 0.45, 0.05) if e.get("burn", false) else Color(0.5, 0.0, 0.0))
 			burst(e["pos"], 0.8, pc, 4)
-			text(e["pos"], str(e["dmg"]), Color(0.5, 0.9, 0.25) if e.get("poison", false) else Color(0.9, 0.12, 0.1), 0.8)
+			text(e["pos"], str(e["dmg"]), Color(0.5, 0.9, 0.25) if e.get("poison", false) else (Color(1, 0.6, 0.2) if e.get("burn", false) else Color(0.9, 0.12, 0.1)), 0.8)
 		"poison":
 			sfx.play("flesh", -12.0, 0.7)
 		"stun":

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_lymji"]
+
+[resource]
+script = ExtResource("1_lymji")
+id = "tuning_fork"
+name = "소리굽쇠"
+desc = "공격 간격이 7% 짧아진다."
+traits = Array[String](["storm", "clock"])
+mods = {
+"interval": -0.07
+}

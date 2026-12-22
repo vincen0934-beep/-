@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_yqxnw"]
+
+[resource]
+script = ExtResource("1_yqxnw")
+id = "ash_veil"
+name = "재의 면사포"
+rarity = "희귀"
+price = 14
+desc = "불타는 적에게 받는 피해가 15% 줄어든다."
+traits = Array[String](["ember", "holy"])
+mods = {
+"burn_weak": 0.15
+}

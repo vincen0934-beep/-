@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_m85tr"]
+
+[resource]
+script = ExtResource("1_m85tr")
+id = "snow_globe"
+name = "눈 덮인 유리구슬"
+rarity = "희귀"
+price = 14
+desc = "얼어붙은 적에게 주는 직접 피해가 40% 늘어난다."
+traits = Array[String](["frost", "storm"])
+mods = {
+"shatter": 0.4
+}

@@ -8,7 +8,8 @@ id = "clock_heart"
 name = "태엽 심장"
 rarity = "희귀"
 price = 14
-desc = "직접 타격 5회마다 태엽이 한 번 더 쳐서 그 타격의 절반만큼 피해를 더 준다. [장의사의 못과 함께: 태엽 관]"
+desc = "직접 타격 5회마다 태엽이 한 번 더 쳐서 그 타격의 절반만큼 피해를 더 준다."
+traits = Array[String](["clock"])
 effect = "echo"
 p = {
 "every": 5,

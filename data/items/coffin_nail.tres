@@ -8,7 +8,8 @@ id = "coffin_nail"
 name = "장의사의 못"
 rarity = "희귀"
 price = 14
-desc = "같은 적을 연속으로 타격하면 타격당 공격력이 1씩 는다(최대 5). 표적을 바꾸면 사라진다. [태엽 심장과 함께: 태엽 관]"
+desc = "같은 적을 연속으로 타격하면 타격당 공격력이 1씩 는다(최대 5). 표적을 바꾸면 사라진다."
+traits = Array[String](["grave", "clock"])
 effect = "combo"
 p = {
 "max": 5

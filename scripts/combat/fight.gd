@@ -13,8 +13,22 @@ const TAC := {
 	"guard": {"speed": 0.9, "interval": 1.2, "atk": 1.0, "armor": 1, "dodge": 1.0},
 	"hunt": {"speed": 1.15, "interval": 0.92, "atk": 0.85, "armor": -1, "dodge": 1.35},
 }
-const BLEED_MAX := 12.0                    # 출혈은 겹칠수록 길어진다. 최대 12초
-const CHARGE_BLEED := 3.0                  # 돌격 첫 타: 출혈 3초, 독 6초
+const BLEED_EVERY := 2.0                   # 출혈: 쌓여 있는 동안 2초마다 피해 1
+const BLEED_BURST := 10                    # 10이 쌓이면 한 번 터지고
+const BLEED_MAX := 15                      # 15가 되면 더 크게 터지고 처음부터 다시 쌓인다
+const BURST_BASE := 5.0                    # 터지는 피해 = 5 + 최대 체력의 5% (많아야 14)
+const BURST_HP := 0.05
+const BURST_HP_MAX := 14.0
+const BURST_BIG := 1.5                     # 15에서 터질 때의 배수
+const CHARGE_BLEED := 3                    # 돌격 첫 타: 출혈 3, 독 6초
+const BURN_MAX := 5                        # 화상: 1초마다 (쌓인 수 x 0.4, 올림) 피해. 4초 동안 더 쌓이지 않으면 꺼진다
+const BURN_TIME := 4.0
+const CHILL_MAX := 6                       # 냉기가 이만큼 쌓이면 얼어붙는다
+const FREEZE := 0.8
+const FREEZE_CD := 4.0                     # 녹은 뒤 다시 냉기가 쌓이기까지 (보스는 2배)
+const BOLT_EVERY := 5
+const ECHO_EVERY := 7                      # 시너지로만 켜졌을 때. 태엽 심장은 5
+const SOUL_MAX := 6
 const POISON_TIME := 6.0
 const POISON_EVERY := 1.5
 const POISON_CUT := 0.8                    # 독에 걸린 적의 공격은 80% 로
@@ -46,10 +60,16 @@ class Unit:
 	var cd := 0.6
 	var atk := {}
 	var last := ""
-	var bleed := 0.0
+	var bleed := 0                         # 쌓인 출혈
 	var bleed_tick := 0.0
 	var poison := 0.0                      # 독: 길고 약하다. 걸린 동안 이 적의 공격이 약해진다
 	var poison_tick := 0.0
+	var burn := 0                          # 쌓인 화상
+	var burn_t := 0.0
+	var burn_tick := 0.0
+	var chill := 0                         # 쌓인 냉기
+	var chill_cd := 0.0
+	var ice := 0.0                         # 얼어 있는 남은 시간
 	var stun := 0.0                        # 기절: 아무것도 못 하고 치명타를 더 잘 맞는다
 	var marked := false                    # 돌격: 첫 타를 이미 맞았다
 	var phase := 1                         # 보스 페이지
@@ -155,6 +175,13 @@ var tactic := ""
 var stun_ready := false                    # 수비: 튕겨낸 뒤 첫 공격이 적을 기절시킨다
 var has := {}                              # 효과 이름 -> 수치
 var boons := {}
+var x := {}                                # 장비와 시너지가 더한 수치 (RunState.EXTRA)
+var ward := 0                              # 보호막: 피해를 대신 받는다
+var soul := 0                              # 묘지: 이 전투 동안 얻은 공격력
+var turns := 0                             # 왕의 무게: 이어서 넘긴 공격 수
+var king := false                          # 왕이 깨어났다
+var revived := false
+var regen_t := 0.0
 
 var atk_cd := 0.0
 var swing := -1.0
@@ -178,7 +205,7 @@ var cds := {}                              # 효과별 재사용 대기
 var hunger_t := 0.0
 var shade_t := 0.0                         # 그림자 망토: 구른 뒤 빨라지는 시간
 var backstab_t := 0.0                      # 그림자 단도: 구른 뒤 다음 한 방
-var stats := {"taken": {}, "blocked": 0, "bleed": 0, "reflect": 0, "bell": 0, "heal": 0, "dodged": 0, "dealt": 0, "parry": 0, "hunger": 0, "poison": 0, "stun": 0, "echo": 0}
+var stats := {"taken": {}, "blocked": 0, "bleed": 0, "reflect": 0, "bell": 0, "heal": 0, "dodged": 0, "dealt": 0, "parry": 0, "hunger": 0, "poison": 0, "stun": 0, "echo": 0, "burst": 0, "burn": 0, "bolt": 0, "warded": 0}
 
 
 # st: RunState.combat_stats()
@@ -195,6 +222,11 @@ func setup(st: Dictionary, enc: EncounterDef, seed_value: int, tac := "") -> voi
 	dmg_mul = st["dmg"]
 	has = st["effects"]
 	boons = st["boons"]
+	x = {}
+	for k in RunState.EXTRA:
+		x[k] = st.get(k, 0)
+	ward = int(x["ward"])
+	soul = int(x["soul_start"])
 	boss_fight = enc.boss
 	foe_dmg = enc.dmg_mul
 	tactic = tac                               # 처음 고른 전술은 보스전(1인칭)에도 그대로
@@ -307,12 +339,24 @@ func armor_now() -> int:
 	var a := armor + int(tac("armor", 0))
 	if has.has("wax") and time < float(has["wax"]["time"]):
 		a += int(has["wax"]["armor"])
+	if king:
+		a += int(has["king"]["armor"])
 	return a
 
 
 func interval_now() -> float:
 	var k := 1.0 - float(has["shade"]["mul"]) if has.has("shade") and shade_t > 0.0 else 1.0
-	return _interval() * tac("interval") * k
+	if king:
+		k *= 1.0 - float(has["king"]["fast"])
+	if x["start_fast"] > 0.0 and time < 8.0:
+		k *= 1.0 - float(x["start_fast"])
+	if x["low_fast"] > 0.0 and low():
+		k *= 1.0 - float(x["low_fast"])
+	return maxf(0.3, _interval() * tac("interval") * k)
+
+
+func low() -> bool:
+	return hp <= max_hp * 0.5
 
 
 func _interval() -> float:
@@ -455,7 +499,10 @@ func _strike() -> void:
 	if u == null:
 		ev("miss")
 		return
-	var a := atk
+	var body := main_of(u)                     # 출혈, 독, 화상, 냉기는 본체 하나에 쌓인다
+	var a := atk + soul
+	if body.burn > 0:
+		a += int(x["burn_atk"])
 	if revenge_t > 0.0:
 		a += 3
 	if boons.has("courage") and foes().size() == 1:
@@ -464,7 +511,7 @@ func _strike() -> void:
 		cnt["combo"] = mini(int(cnt["combo"]) + 1, int(has["combo"]["max"])) if cnt["combo_id"] == u.id else 0
 		cnt["combo_id"] = u.id
 		a += int(cnt["combo"])
-	if has.has("hook") and u.bleed > 0.0:
+	if has.has("hook") and body.bleed > 0:
 		a += int(has["hook"]["dmg"])
 	if has.has("backstab") and backstab_t > 0.0:
 		backstab_t = 0.0
@@ -474,31 +521,47 @@ func _strike() -> void:
 		m += float(has["martyr"]["mul"])
 	if has.has("execute") and u.hp <= u.max_hp * float(has["execute"]["at"]):
 		m += float(has["execute"]["mul"])
+	if low():
+		m += float(x["low_dmg"])
+	if u.hp >= u.max_hp:
+		m += float(x["first_dmg"])
+	if body.ice > 0.0:
+		m += float(x["shatter"])
+	if u.state == "open":
+		m += float(x["open_dmg"])
+	if king:
+		m *= float(has["king"]["atk"])
 	var d := maxi(1, roundi(a * m * tac("atk")))
 	var stun_hit := stun_ready and counter_t > 0.0 and not u.def.fixed
 	stun_ready = false
-	var cr := rng.randf() < crit + (STUN_CRIT if u.stun > 0.0 or stun_hit else 0.0)
+	var cr := rng.randf() < crit + (STUN_CRIT if u.stun > 0.0 or stun_hit else 0.0) + (float(x["open_crit"]) if u.state == "open" else 0.0) + (float(has["king"]["crit"]) if king else 0.0)
 	if silence:
 		silence = false
 		cr = true
 	if cr:
-		d = roundi(d * (CRIT_MUL + (float(has["headsman"]["mul"]) if has.has("headsman") else 0.0)))
+		d = roundi(d * (CRIT_MUL + float(x["crit_mul"]) + (float(has["headsman"]["mul"]) if has.has("headsman") else 0.0)))
 	d = maxi(1, d - u.def.armor)
-	var bleeding := u.bleed > 0.0
-	var behead := cr and has.has("behead") and not u.def.boss and not u.def.fixed and u.hp <= u.max_hp * float(has["behead"]["at"])
+	var bleeding := body.bleed > 0
+	var behead := cr and not u.def.boss and not u.def.fixed and u.hp <= u.max_hp * float(x["exec_kill"])
 	var dealt := _damage(u, u.hp if behead else d, "direct")
 	ev("hit", {"u": u.id, "dmg": dealt, "crit": cr, "pos": u.pos})
 	cnt["hit"] += 1
-	if has.has("echo") and int(cnt["hit"]) % int(has["echo"]["every"]) == 0 and u.alive():
-		var e := _damage(u, maxi(1, roundi(d * float(has["echo"]["mul"]))), "echo")      # 태엽이 한 번 더 친다
+	var ec := echo_every()
+	if ec > 0 and int(cnt["hit"]) % ec == 0 and u.alive():
+		var e := _damage(u, maxi(1, roundi(d * 0.5)), "echo")      # 태엽이 한 번 더 친다
 		ev("hit", {"u": u.id, "dmg": e, "crit": false, "pos": u.pos})
 	if has.has("venom") and cr and u.alive() and not u.def.fixed:
 		add_poison(u, float(has["venom"]["time"]))
 	if has.has("leech") and bleeding and _ready("leech"):
 		cds["leech"] = float(has["leech"]["cd"])
 		heal(int(has["leech"]["heal"]))
-	if has.has("bleed") and int(cnt["hit"]) % int(has["bleed"]["every"]) == 0 and u.alive() and not u.def.fixed:
-		add_bleed(u, float(has["bleed"]["time"]))
+	if x["poison_hit"] > 0.0 and u.alive() and not u.def.fixed:
+		add_poison(u, float(x["poison_hit"]))
+	add_burn(u, int(x["burn_hit"]))
+	add_chill(u, int(x["chill_hit"]))
+	add_bleed(u, int(x["bleed_hit"]))
+	if x["bolt_dmg"] > 0 and int(cnt["hit"]) % bolt_every() == 0:
+		_lightning(u)
 	if tactic == "charge" and not u.marked and u.alive() and not u.def.fixed:
 		u.marked = true                        # 돌격: 적마다 첫 타에 출혈과 독
 		add_bleed(u, CHARGE_BLEED)
@@ -520,15 +583,119 @@ func _strike() -> void:
 			u.cd = 0.0
 
 
-## 출혈은 겹친다: 걸릴 때마다 남은 시간에 더해진다
-func add_bleed(u: Unit, t: float) -> void:
-	if u.bleed <= 0.0:
-		u.bleed_tick = 1.0
-	u.bleed = minf(u.bleed + t, BLEED_MAX)
+func echo_every() -> int:                      # 태엽: 몇 타마다 한 번 더 치는가 (0 = 없음)
+	if not has.has("echo") and x["echo_fast"] <= 0:
+		return 0
+	return maxi(2, (int(has["echo"]["every"]) if has.has("echo") else ECHO_EVERY) - int(x["echo_fast"]))
+
+
+func bolt_every() -> int:
+	return maxi(2, BOLT_EVERY - int(x["bolt_fast"]))
+
+
+func bleed_at(big := false) -> int:            # 터지는 자리
+	return maxi(3, (BLEED_MAX if big else BLEED_BURST) - int(x["bleed_need"]))
+
+
+func main_of(u: Unit) -> Unit:                 # 보스의 손과 얼굴에 걸린 것은 본체에 쌓인다
+	return u.link if u.link != null else u
+
+
+## 출혈은 쌓인다. 10에서 한 번, 15에서 더 크게 터진다. can_burst 가 아니면 터지기 직전까지만 (번진 출혈이 끝없이 이어지지 않게)
+func add_bleed(u: Unit, n: int, can_burst := true) -> void:
+	u = main_of(u)
+	if n <= 0 or not u.alive() or u.def.fixed:
+		return
+	if u.bleed <= 0:
+		u.bleed_tick = BLEED_EVERY
 	ev("bleed", {"u": u.id})
+	for i in n:
+		if not can_burst and u.bleed + 1 in [bleed_at(), bleed_at(true)]:
+			return
+		u.bleed += 1
+		if u.bleed == bleed_at():
+			_burst(u, 1.0)
+		elif u.bleed >= bleed_at(true):
+			u.bleed = 0
+			_burst(u, BURST_BIG)
+		if not u.alive():
+			return
+
+
+func burst_dmg(u: Unit, k: float) -> int:
+	return roundi((BURST_BASE + minf(u.max_hp * BURST_HP, BURST_HP_MAX)) * k * (1.0 + float(x["burst"])))
+
+
+func _burst(u: Unit, k: float) -> void:
+	var at := u.pos
+	var d := _damage(u, burst_dmg(u, k), "burst")
+	ev("burst", {"u": u.id, "dmg": d, "pos": at, "big": k > 1.0})
+	if x["burst_heal"] > 0:
+		heal(int(x["burst_heal"]))
+	if x["burst_splash"] > 0.0:
+		for e in _near(at, 4.0, u):
+			var s := _damage(e, maxi(1, roundi(d * float(x["burst_splash"]))), "burst")
+			ev("splash", {"u": e.id, "dmg": s, "pos": e.pos})
+			add_bleed(e, 4, false)
+
+
+func _near(at: Vector2, rad: float, but: Unit) -> Array:      # 가까운 순서로
+	var out := foes().filter(func(e): return e != but and e.link == null and e.touchable() and e.pos.distance_to(at) <= rad)
+	out.sort_custom(func(p, q): return p.pos.distance_squared_to(at) < q.pos.distance_squared_to(at))
+	return out
+
+
+func add_burn(u: Unit, n: int) -> void:
+	u = main_of(u)
+	if n <= 0 or not u.alive() or u.def.fixed:
+		return
+	if u.burn <= 0:
+		u.burn_tick = 1.0
+		ev("ignite", {"u": u.id, "pos": u.pos})
+	u.burn = mini(u.burn + n, BURN_MAX + int(x["burn_max"]))
+	u.burn_t = BURN_TIME
+
+
+func add_chill(u: Unit, n: int) -> void:
+	u = main_of(u)
+	if n <= 0 or not u.alive() or u.def.fixed or u.ice > 0.0 or u.chill_cd > 0.0:
+		return
+	u.chill += n
+	if u.chill < CHILL_MAX - int(x["chill_need"]):
+		return
+	u.chill = 0
+	var t := FREEZE + float(x["freeze_time"])
+	u.ice = t
+	u.chill_cd = t + FREEZE_CD * (2.0 if u.def.boss else 1.0)
+	_stun(u, t)
+	ev("freeze", {"u": u.id, "pos": u.pos})
+
+
+func _stun(u: Unit, t: float) -> void:         # 보스는 준비 중인 큰 공격까지 끊지는 못한다
+	u.stun = maxf(u.stun, t)
+	if u.def.boss and u.state != "idle" and u.state != "recover":
+		return
+	if u.state in ["enter", "dash"]:
+		return
+	if u.state != "open" or u.st < t:
+		_cancel(u)
+		_open(u, t)
+
+
+func _lightning(u: Unit) -> void:
+	var hit := [u] if u.alive() and not u.def.fixed else []
+	hit.append_array(_near(u.pos, 7.0, main_of(u)).slice(0, int(x["bolt_jump"])))
+	for e in hit:
+		var d := _damage(e, int(x["bolt_dmg"]), "bolt")
+		ev("zap", {"u": e.id, "dmg": d, "pos": e.pos})
+		if e.alive():
+			add_chill(e, int(x["bolt_chill"]))
+			if x["bolt_stun"] > 0.0 and not e.def.boss:
+				_stun(e, float(x["bolt_stun"]))
 
 
 func add_poison(u: Unit, t: float) -> void:
+	u = main_of(u)
 	if u.poison <= 0.0:
 		u.poison_tick = POISON_EVERY
 	u.poison = maxf(u.poison, t)
@@ -547,8 +714,9 @@ func _damage(u: Unit, d: int, kind: String) -> int:
 		return _damage(u.link, d, kind)
 	if u.def.special == "knotshield" and walls.any(func(w): return w.owner == u and w.knot.alive()):
 		d = maxi(1, int(ceil(d * 0.5)))
-	if has.has("rot") and u.poison > 0.0:     # 썩은 향로: 독에 걸린 적은 모든 피해를 더 받는다
-		d = int(ceil(d * (1.0 + float(has["rot"]["mul"]))))
+	var amp := (float(has["rot"]["mul"]) if has.has("rot") else 0.0) + float(x["poison_amp"])
+	if amp > 0.0 and u.poison > 0.0:           # 독에 걸린 적은 모든 피해를 더 받는다
+		d = int(ceil(d * (1.0 + amp)))
 	d = mini(d, u.hp)
 	u.hp -= d
 	stats["dealt"] += d
@@ -621,15 +789,24 @@ func _kill(u: Unit) -> void:
 
 
 func _on_kill(u: Unit) -> void:
-	if has.has("spread") and u.bleed > 0.0:     # 피의 성배: 피가 옆으로 번진다
+	if has.has("spread") and u.bleed > 0:     # 피의 성배: 피가 옆으로 번진다
 		for e in foes():
 			if e != u and e.alive() and not e.def.fixed and e.pos.distance_to(u.pos) <= float(has["spread"]["rad"]):
-				add_bleed(e, float(has["spread"]["time"]))
+				add_bleed(e, int(has["spread"]["add"]), false)
 		heal(int(has["spread"]["heal"]))
 	if has.has("lantern"):
 		heal(int(has["lantern"]["heal"]))
-	if has.has("feast"):
-		heal(int(has["feast"]["heal"]))
+	if x["heal_kill"] > 0:
+		heal(int(x["heal_kill"]))
+	if x["soul"] > 0:
+		soul = mini(soul + int(x["soul"]), maxi(SOUL_MAX, soul))
+	if x["burn_boom"] > 0 and u.burn > 0:      # 불타던 적이 터진다. 이어서 터질 수 있지만 쓰러진 적은 다시 터지지 않는다
+		ev("fire", {"pos": u.pos})
+		for e in _near(u.pos, 4.0, u):
+			if e.alive():
+				var d := _damage(e, int(x["burn_boom"]), "burn")
+				ev("splash", {"u": e.id, "dmg": d, "pos": e.pos})
+				add_burn(e, 3)
 
 
 func _drop_wall(w: Wall) -> void:
@@ -653,6 +830,7 @@ func _open(u: Unit, t: float) -> void:         # 빈틈
 
 
 func heal(n: int) -> void:
+	n += int(x["heal_add"])
 	var h := mini(n, max_hp - hp)
 	if h > 0:
 		hp += h
@@ -667,8 +845,10 @@ func hurt(raw: int, u: Unit, name: String, from: Vector2, unblock: bool, melee: 
 		return "dodge"
 	var to := from - pos
 	var front := to.length() < 0.3 or absf(rad_to_deg(face.angle_to(to))) <= 75.0
-	if u != null and u.poison > 0.0:
+	if u != null and main_of(u).poison > 0.0:
 		raw = maxi(1, int(raw * POISON_CUT))
+	if u != null and x["burn_weak"] > 0.0 and main_of(u).burn > 0:
+		raw = maxi(1, int(raw * (1.0 - float(x["burn_weak"]))))
 	if blocking and front and not unblock:
 		if block_t <= PARRY and parry_ok:
 			stats["blocked"] += raw
@@ -694,7 +874,23 @@ func hurt(raw: int, u: Unit, name: String, from: Vector2, unblock: bool, melee: 
 		_take(cut, name)
 		_on_block(u, melee)
 		return "block"
-	return "hit" if _take(maxi(1, raw - armor_now()), name) else "void"
+	if not _take(maxi(1, raw - armor_now()), name):
+		return "void"
+	turns = 0                                  # 왕의 무게: 맞으면 처음부터 다시 센다
+	return "hit"
+
+
+# 적의 공격 하나를 맞지 않고 넘겼다
+func _survived() -> void:
+	if not has.has("king") or king:
+		return
+	turns += 1
+	ev("turn", {"n": turns})
+	if turns >= int(has["king"]["turns"]):
+		king = true
+		atk_cd = 0.0
+		ev("king")
+		heal(int(has["king"]["heal"]))
 
 
 func _take(d: int, name: String) -> bool:
@@ -702,7 +898,20 @@ func _take(d: int, name: String) -> bool:
 		cnt["patience"] = true
 		ev("patience")
 		return false
+	if ward > 0:                               # 보호막이 먼저 받는다
+		var w := mini(ward, d)
+		ward -= w
+		d -= w
+		stats["warded"] += w
+		ev("ward", {"n": w, "left": ward})
+		if d <= 0:
+			return true
 	hp = maxi(0, hp - d)
+	if hp <= 0 and x["revive"] > 0 and not revived:
+		revived = true
+		hp = mini(int(x["revive"]), max_hp)
+		inv = maxf(inv, 1.0)
+		ev("revive")
 	stats["taken"][name] = int(stats["taken"].get(name, 0)) + d
 	if boons.has("revenge"):
 		revenge_t = 3.0
@@ -719,6 +928,13 @@ func _on_block(u: Unit, _melee: bool) -> void:
 		cds["reflect"] = float(has["reflect"]["cd"])
 		var d := _damage(u, int(has["reflect"]["dmg"]), "reflect")
 		ev("reflect", {"u": u.id, "dmg": d, "pos": u.pos})
+	if x["block_wave"] > 0 and _ready("wave"):
+		cds["wave"] = 1.0
+		ev("wave")
+		for e in foes():
+			if e.link == null and e.touchable() and e.pos.distance_to(pos) - e.def.radius <= 3.5:
+				var d := _damage(e, maxi(1, armor_now() * int(x["block_wave"])), "reflect")
+				ev("splash", {"u": e.id, "dmg": d, "pos": e.pos})
 	if has.has("bell"):
 		var every := int(has["bell"]["every"])
 		ev("groove", {"n": int(cnt["block"]) % every if int(cnt["block"]) % every else every})
@@ -754,6 +970,8 @@ func _rage(u: Unit) -> float:
 func _step_unit(u: Unit) -> void:
 	u.st -= DT
 	u.stun = maxf(0.0, u.stun - DT)
+	u.ice = maxf(0.0, u.ice - DT)
+	u.chill_cd = maxf(0.0, u.chill_cd - DT)
 	if u.def.fixed:
 		return
 	match u.state:
@@ -1106,6 +1324,8 @@ func _resolve(t: Tele) -> void:
 	if t.wall != null:                         # 조여든 실
 		_drop_wall(t.wall)
 		return
+	if t.last and r != "hit":
+		_survived()
 	if not t.last or not u.alive():
 		return
 	if a["shape"] == "cage":
@@ -1144,10 +1364,12 @@ func _step_bolts() -> void:
 					b.dodged = true
 				continue
 			bolts.erase(b)
-			hurt(b.dmg, b.owner, b.name, b.pos - b.dir * 2.0, false, false)
+			if hurt(b.dmg, b.owner, b.name, b.pos - b.dir * 2.0, false, false) != "hit":
+				_survived()
 		elif b.left <= 0.0 or absf(b.pos.x) > HALF.x + 0.5 or absf(b.pos.y) > HALF.y + 0.5:
 			bolts.erase(b)
 			ev("stick", {"pos": b.pos})
+			_survived()
 			if b.dodged:
 				_dodged(b.owner)
 
@@ -1181,20 +1403,33 @@ func _step_fires() -> void:
 
 func _step_dots() -> void:
 	for u in units:
-		if u.bleed > 0.0 and u.alive():
-			u.bleed -= DT
+		if u.bleed > 0 and u.alive():
 			u.bleed_tick -= DT
 			if u.bleed_tick <= 0.0001:
-				u.bleed_tick += 1.0
-				var d := _damage(u, int(has["bleed"]["dps"]) if has.has("bleed") else 2, "bleed")
+				u.bleed_tick += BLEED_EVERY
+				var d := _damage(u, 1, "bleed")
 				ev("drip", {"u": u.id, "dmg": d, "pos": u.pos})
+		if u.burn > 0 and u.alive():
+			u.burn_t -= DT
+			u.burn_tick -= DT
+			if u.burn_tick <= 0.0001:
+				u.burn_tick += 1.0
+				var d := _damage(u, ceili(u.burn * 0.4) + int(x["burn_dmg"]), "burn")
+				ev("drip", {"u": u.id, "dmg": d, "pos": u.pos, "burn": true})
+			if u.burn_t <= 0.0:
+				u.burn = 0
 		if u.poison > 0.0 and u.alive():
 			u.poison -= DT
 			u.poison_tick -= DT
 			if u.poison_tick <= 0.0001:
-				u.poison_tick += float(has["plague"]["every"]) if has.has("plague") else POISON_EVERY
-				var d := _damage(u, int(has["plague"]["dmg"]) if has.has("plague") else 1, "poison")
+				u.poison_tick += POISON_EVERY
+				var d := _damage(u, 1 + int(x["poison_dmg"]), "poison")
 				ev("drip", {"u": u.id, "dmg": d, "pos": u.pos, "poison": true})
+	if x["regen"] > 0:
+		regen_t += DT
+		if regen_t >= 5.0:
+			regen_t = 0.0
+			heal(int(x["regen"]))
 	if has.has("hunger"):
 		hunger_t += DT
 		if hunger_t >= float(has["hunger"]["every"]):
@@ -1212,7 +1447,7 @@ func summary() -> Array:
 	var out := []
 	for k in stats["taken"]:
 		out.append([int(stats["taken"][k]) * 1.2, "%s에게 받은 피해 %d" % [k, stats["taken"][k]]])
-	for p in [["blocked", "방패로 막은 피해 %d"], ["bleed", "출혈 피해 %d"], ["poison", "독 피해 %d"], ["reflect", "되돌려 준 피해 %d"], ["bell", "종소리 피해 %d"], ["heal", "전투 중 회복 %d"], ["hunger", "왕관이 갉아먹은 체력 %d"]]:
+	for p in [["blocked", "방패로 막은 피해 %d"], ["bleed", "출혈 피해 %d"], ["poison", "독 피해 %d"], ["burst", "출혈이 터진 피해 %d"], ["burn", "불에 탄 피해 %d"], ["bolt", "벼락 피해 %d"], ["warded", "보호막이 받은 피해 %d"], ["reflect", "되돌려 준 피해 %d"], ["bell", "종소리 피해 %d"], ["heal", "전투 중 회복 %d"], ["hunger", "왕관이 갉아먹은 체력 %d"]]:
 		if stats[p[0]] > 0:
 			out.append([stats[p[0]], p[1] % stats[p[0]]])
 	if stats["dodged"] > 0:

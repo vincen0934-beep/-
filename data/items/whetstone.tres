@@ -7,6 +7,7 @@ script = ExtResource("1_11iid")
 id = "whetstone"
 name = "무딘 숫돌"
 desc = "공격력이 2 늘어난다."
+traits = Array[String](["blood", "ember"])
 mods = {
 "atk": 2
 }

@@ -8,7 +8,8 @@ id = "rot_censer"
 name = "썩은 향로"
 rarity = "희귀"
 price = 14
-desc = "독에 걸린 적은 모든 피해를 25% 더 받는다. 돌격과 잘 맞는다. [독사 송곳니와 함께: 역병]"
+desc = "독에 걸린 적은 모든 피해를 25% 더 받는다. 돌격과 잘 맞는다."
+traits = Array[String](["plague", "grave"])
 effect = "rot"
 p = {
 "mul": 0.25

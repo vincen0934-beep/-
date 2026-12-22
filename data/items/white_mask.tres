@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_s4bt6"]
+
+[resource]
+script = ExtResource("1_s4bt6")
+id = "white_mask"
+name = "서리 낀 가면"
+rarity = "저주"
+price = 6
+desc = "치명타율이 18%p 늘지만 방어력이 1 줄어든다."
+traits = Array[String](["frost", "curse"])
+mods = {
+"armor": -1,
+"crit": 0.18
+}

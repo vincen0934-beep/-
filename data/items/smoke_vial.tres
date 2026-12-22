@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_hjdhn"]
+
+[resource]
+script = ExtResource("1_hjdhn")
+id = "smoke_vial"
+name = "연막 병"
+desc = "아직 다치지 않은 적을 치는 첫 타격의 피해가 60% 늘어난다."
+traits = Array[String](["shade", "ember"])
+mods = {
+"first_dmg": 0.6
+}

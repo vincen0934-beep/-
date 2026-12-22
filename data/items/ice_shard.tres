@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_jgtwm"]
+
+[resource]
+script = ExtResource("1_jgtwm")
+id = "ice_shard"
+name = "얼음 송곳"
+desc = "타격할 때마다 냉기를 1 쌓는다. 6이 되면 적이 0.8초 얼어붙는다. 한 번 언 적은 잠시 다시 얼지 않는다."
+traits = Array[String](["frost"])
+mods = {
+"chill_hit": 1
+}
