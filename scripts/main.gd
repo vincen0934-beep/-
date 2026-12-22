@@ -11,11 +11,13 @@ const FIGHT_PITCH := -51.0
 const EYE := 1.62                          # 병사의 눈높이
 const DOOR_IN_Z := 6.0                     # 문(z 6.6~7.0)을 지나 이보다 안쪽이면 괴물의 방에 들어온 것
 
-# 깨어나 고개를 들고 둘러보기: [좌우 각도(왼쪽 +), 위아래 각도, 돌리는 초, 머무는 초]
+# 깨어나 앉아서 둘러보기. 문을 등지고 앉는다: [좌우 각도(왼쪽 +), 위아래 각도, 돌리는 초, 머무는 초]
+const WAKE_YAW := PI                       # 문 반대쪽 (+Z). 일어난 뒤에도 이쪽을 보고 있어 직접 뒤돌아야 문이 보인다
+const WAKE_SIT := Vector3(0.0, 0.80, 11.35)    # 앉았을 때의 눈
 const GLANCES := [
-	[0.0, 6.0, 1.0, 0.15],
-	[52.0, 4.0, 0.8, 0.4],
-	[-52.0, 4.0, 1.2, 0.4],
+	[0.0, 0.0, 1.5, 0.9],
+	[78.0, 3.0, 1.0, 0.6],
+	[-78.0, 3.0, 1.7, 0.6],
 ]
 const PUSH_STAND := Vector3(-0.19, 0.0, 0.53)  # 문을 밀 때 손바닥이 닿은 곳에서 내가 서는 자리
 
@@ -372,9 +374,8 @@ func _intro() -> void:
 	stage.door.rotation.y = 0.0
 	stage.me.show_as("off")
 	walker.position = Vector3(0, 0.02, 11.3)
-	var lie := Vector3(0.1, 0.24, 11.5)
-	cam_to(lie, lie + Vector3(0.05, 2.0, -0.16), 0.0, 64.0)
-	stage.cam.basis = Basis.looking_at(Vector3(0, 2.0, -0.16), Vector3.BACK)      # 발이 문 쪽. 고개만 들면 바로 문이 보인다
+	var lie := Vector3(0.0, 0.24, 10.75)
+	cam_to(lie, lie + Vector3(0, 2.0, 0.16), 0.0, 64.0)      # 머리가 문 쪽. 윗몸을 일으키면 문을 등진다
 	await wait(1.0)
 	if not alive(id): return
 	sfx.play("call", -4.0)
@@ -393,23 +394,27 @@ func _intro() -> void:
 	if not alive(id): return
 	fade(0.0, 0.9)
 	await wait(1.2)
-	# 고개를 들어 앞을 본 뒤, 왼쪽과 오른쪽만 한 번씩 둘러본다. 시야는 기울지 않는다
+	# 윗몸을 일으켜 잠시 앉아 있다가, 왼쪽 벽과 오른쪽 벽을 한 번씩 본다. 시야는 기울지 않는다
+	sfx.play("breath", -2.0, 1.1)
 	for g in GLANCES:
 		if not alive(id): return
-		var dir := Basis.from_euler(Vector3(deg_to_rad(g[1]), deg_to_rad(g[0]), 0)) * Vector3.FORWARD
-		cam_to(Vector3(0.05, 0.42, 11.5), Vector3(0.05, 0.42, 11.5) + dir, g[2], 64.0)
+		var dir := Basis.from_euler(Vector3(deg_to_rad(g[1]), WAKE_YAW + deg_to_rad(g[0]), 0)) * Vector3.FORWARD
+		cam_to(WAKE_SIT, WAKE_SIT + dir, g[2], 64.0)
 		await wait(g[2] + g[3])
 	if not alive(id): return
 	# 바닥을 짚고 4초에 걸쳐 일어난다
 	sfx.play("dust", -3.0)
 	sfx.play("breath", 2.0, 1.2)
 	var eye := Vector3(0, 1.62, 11.3)
-	cam_to(Vector3(-0.1, 0.55, 11.55), Vector3(-0.35, 0.0, 10.9), 1.7, 64.0)
+	cam_to(Vector3(0.1, 0.55, 11.2), Vector3(0.35, 0.0, 11.85), 1.7, 64.0)
+	stage.me.rise_yaw = WAKE_YAW
+	await wait(0.6)                            # 고개가 앞으로 돌아온 뒤에 바닥을 짚는 손이 보인다
+	if not alive(id): return
 	stage.me.show_as("rise")
-	await wait(1.75)
+	await wait(1.15)
 	if not alive(id): return
 	sfx.play("tick_step", 10.0, 0.5)
-	cam_to(eye, eye + Vector3(0, -0.02, -1), 2.25, 64.0)
+	cam_to(eye, eye + Vector3(0, -0.02, 1), 2.25, 64.0)
 	await wait(2.3)
 	if not alive(id): return
 	door_phase = 0
@@ -418,7 +423,7 @@ func _intro() -> void:
 	if skipping:                               # 건너뛰기: 앉아서 병사를 받는 자리로
 		_receive()
 		return
-	yaw = 0.0
+	yaw = WAKE_YAW
 	pitch = 0.0
 	mode = "walk"
 	walk_phase = 0.0
