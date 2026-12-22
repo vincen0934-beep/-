@@ -38,6 +38,18 @@ var finger_t := -1.0                       # 튕긴 뒤 악마의 손이 머무�
 
 const FINGER_STAY := 0.4
 
+# 보스전 (1인칭): 바닥이 아니라 보스의 몸을 보고 피하게 한다
+const BODY_CUES := ["thrust", "sweep", "slam"]     # 몸짓만으로 읽히는 공격
+const FAINT := 0.2                         # 몸으로 읽는 공격의 바닥 표시 진하기 (1 = 예전 그대로)
+const GLINT_LEAD := 0.4                    # 때리기 몇 초 전에 무기가 번쩍이는가
+const RED := Color(1.0, 0.05, 0.03)        # 막을 수 없는 공격
+const GOLDEN := Color(1.0, 0.82, 0.45)     # 막을 수 있는 공격
+
+var glinted := {}                          # 적 번호 -> 이미 번쩍인 예고 번호
+var red_a := {}                            # 적 번호 -> 붉은 빛의 세기
+var face_red := 0.0                        # 3막: 악마 얼굴의 붉은 빛
+var glints := {}                           # 적 번호 -> 무기 끝의 빛
+
 signal said(k: String, d: Dictionary)      # 사건을 main 에 알린다
 
 
@@ -72,7 +84,7 @@ func start(f: Fight, first_person: bool) -> void:
 
 
 func clear() -> void:
-	for d in [figs, teles, spikes, bolts, ropes, knots]:
+	for d in [figs, teles, spikes, bolts, ropes, knots, glints]:
 		for k in d:
 			d[k].queue_free()
 		d.clear()
@@ -84,6 +96,9 @@ func clear() -> void:
 			x.queue_free()
 	texts = []
 	struck = {}
+	glinted = {}
+	red_a = {}
+	stage.devil.cue_clear()
 	fight = null
 	finger_t = -1.0
 	stage.devil.release()
@@ -182,6 +197,7 @@ func update(delta: float) -> void:
 	if not fp:
 		_hero_pose(delta)
 	_units(delta)
+	stage.devil.face_glow(face_red * 0.5)
 	_finger(delta)
 	_teles()
 	_bolts()
@@ -311,6 +327,7 @@ func _hero_idle(delta: float) -> void:
 
 # ---------------------------------------------------------------- 적
 func _units(delta: float) -> void:
+	face_red = 0.0
 	for u in fight.units:
 		if u.def.id in ["contract", "contract_r"]:   # 1페이지 왼손, 2페이지부터 오른손도
 			_devil_hand(u, delta, "L" if u.def.id == "contract" else "R")
@@ -331,6 +348,8 @@ func _units(delta: float) -> void:
 			continue
 		var g: Figure = figs[u.id]
 		if u.state == "dead":
+			if u.def.boss:                     # 때리기 직전에 쓰러져도 빛이 남지 않게
+				_boss_glow(u, g, delta)
 			g.walk = 0.0
 			g.pose(delta, {"ArmR": Vector3(-0.3, 0, -1.3), "ArmL": Vector3(-0.3, 0, 1.3), "Head": Vector3(-0.5, 0.5, 0)}, 5.0)
 			g.inner.rotation.x = move_toward(g.inner.rotation.x, -1.5, delta * (2.2 if u.def.boss else 5.0))
@@ -355,6 +374,14 @@ func _units(delta: float) -> void:
 				g.position.y = Stage.FLOOR
 				want = Figure.wind_pose(u.atk.get("cue", ""), 1.0 - clampf(u.st / u.total, 0.0, 1.0))
 				sp = 14.0
+				if u.def.boss:
+					var nx := next_hit(u)
+					if nx:
+						want = Figure.boss_pose(nx.atk["cue"], nx.t / nx.dur, nx.dur - nx.t)
+						if nx.dur - nx.t < Figure.SWING_LEAD:
+							sp = 30.0
+						if _lefty(u, nx.atk["cue"]):
+							want = Figure.mirror(want)
 			"open":
 				want = Figure.open_pose(t)
 			_:
@@ -366,11 +393,111 @@ func _units(delta: float) -> void:
 			struck[u.id]["t"] -= delta
 			if struck[u.id]["t"] > 0.0:
 				want = Figure.strike_pose(struck[u.id]["cue"])
+				if _lefty(u, struck[u.id]["cue"]):
+					want = Figure.mirror(want)
 				sp = 30.0
 			else:
 				struck.erase(u.id)
 		g.hurt_a = clampf(1.0 - u.hp / (u.max_hp * 0.4), 0.0, 0.7)
 		g.pose(delta, want, sp)
+		if u.def.boss:
+			_boss_glow(u, g, delta)
+
+
+# ---------------------------------------------------------------- 보스의 공격 신호
+## 몸짓으로 읽는 공격인가. 이어지는 공격(seq)의 직선들은 바닥의 무늬를 보고 피해야 하므로 뺀다
+static func by_body(te: Fight.Tele) -> bool:
+	if not te.atk.get("cue", "") in BODY_CUES:
+		return false
+	return te.atk["shape"] in ["line", "arc", "circle"] or te.atk["shape"] == "seq" and te.shape != "line"
+
+
+## 이 적이 몸으로 때리는 공격 가운데 가장 먼저 닿을 것. 없으면 null
+func next_hit(u: Fight.Unit) -> Fight.Tele:
+	var best: Fight.Tele = null
+	for te in fight.teles:
+		if te.owner == u and te.wall == null and te.atk.get("cue", "") in BODY_CUES and (best == null or te.dur - te.t < best.dur - best.t):
+			best = te
+	return best
+
+
+func _cue_now(u: Fight.Unit) -> String:
+	var nx := next_hit(u)
+	return nx.atk["cue"] if nx else u.atk.get("cue", "")
+
+
+func _boss_glow(u: Fight.Unit, g: Figure, delta: float) -> void:
+	var arm := "ForeL" if _lefty(u, _cue_now(u)) else "ForeR"
+	var a := _signal(u, delta, g.weapon_tip(arm))
+	g.cue_glow(a[0], a[1], arm, a[2])
+
+
+# 못 박는 자의 큰 못은 왼손에 있다: 찌르기는 왼손, 망치질은 오른손
+func _lefty(u: Fight.Unit, cue: String) -> bool:
+	return u.def.model == "executioner" and cue == "thrust"
+
+
+## 막을 수 없는 공격이면 붉어지고, 때리기 직전이면 무기 끝(tip)이 소리와 함께 번쩍인다. [붉은 빛, 번쩍임, 빛깔]
+## ember: 붉은 동안 무기 끝에 미리 머금는 약한 빛 (손이 머리 위로 들려 안 보이는 3막 보스)
+func _signal(u: Fight.Unit, delta: float, tip: Vector3, ember := 0.0) -> Array:
+	var winding: bool = u.state == "wind"
+	var nx := next_hit(u) if winding else null
+	var unblock: bool = nx.unblock if nx else u.atk.get("unblock", false)
+	var red: float = move_toward(red_a.get(u.id, 0.0), 1.0 if winding and unblock else 0.0, delta * (3.5 if winding else 5.0))
+	red_a[u.id] = red
+	var flare := 0.0
+	if nx:
+		var left := nx.dur - nx.t
+		if left <= GLINT_LEAD:
+			if glinted.get(u.id, -1) != nx.id:
+				glinted[u.id] = nx.id
+				sfx.play("glint_red" if unblock else "glint")
+			var x := 1.0 - left / GLINT_LEAD
+			flare = smoothstep(0.0, 0.12, x) * lerpf(1.0, 0.25, smoothstep(0.2, 1.0, x))
+	var c := RED if unblock else GOLDEN
+	_glint(u.id, tip, maxf(flare, ember * red), c)
+	return [red * (0.8 + 0.2 * sin(t * 11.0)), flare, c]
+
+
+# 치켜든 무기가 화면 밖에 있으면 빛을 화면 가장자리로 끌어온다. 보스를 등지고 있으면 그대로 둔다
+func _in_view(p: Vector3) -> Vector3:
+	var c := stage.cam
+	if not fp or c.is_position_behind(p):
+		return p
+	var sz := get_viewport().get_visible_rect().size
+	var at := c.unproject_position(p)
+	var to := at.clamp(sz * Vector2(0.14, 0.24), sz * Vector2(0.86, 0.8))
+	if to == at:
+		return p
+	return c.project_position(to, maxf((p - c.global_position).dot(-c.global_basis.z), 4.0 * U))
+
+
+func _glint(id: int, tip: Vector3, flare: float, c: Color) -> void:
+	if flare <= 0.0:
+		if glints.has(id):
+			glints[id].visible = false
+		return
+	if not glints.has(id):
+		var sm := ShaderMaterial.new()
+		sm.shader = load("res://shaders/glint.gdshader")
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE * 3.4 * U
+		var m := stage.put(q, sm, Vector3.ZERO, self)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.extra_cull_margin = 1.0
+		var o := OmniLight3D.new()
+		o.omni_range = 4.0 * U
+		m.add_child(o)
+		glints[id] = m
+	var g: MeshInstance3D = glints[id]
+	g.visible = true
+	g.position = _in_view(tip)
+	var far := g.position.distance_to(stage.cam.global_position) / (4.0 * U)     # 멀리 있어도 작아지지 않게
+	g.scale = Vector3.ONE * (0.55 + 0.45 * flare) * clampf(far, 1.0, 3.0)
+	g.material_override.set_shader_parameter("amount", flare * 1.15)
+	g.material_override.set_shader_parameter("col", c)
+	g.get_child(0).light_color = c
+	g.get_child(0).light_energy = 0.6 * flare
 
 
 # 평타의 몸짓: 그 적이 가까이서 쓰는 공격과 같은 팔을 쓴다
@@ -415,6 +542,7 @@ func _devil_face(u: Fight.Unit, delta: float) -> void:
 	var fire: bool = u.state == "wind" and u.atk.get("fire", false)
 	var open := 1.0 if fire else 0.35
 	d.forced_face = {"Fire": 1.0, "JawOpen": open, "Snarl": 0.7, "EyesWide": 1.0, "Nostril": 1.0, "UpperLip": open}
+	face_red = maxf(face_red, _signal(u, delta, d.head_world())[0])
 	if fire and randf() < delta * 30.0:        # 입에서 불똥이 튄다
 		burst(u.pos + Vector2(randf_range(-0.6, 0.6), 0.6), 1.2, Color(1, 0.55, 0.1), 3, true)
 
@@ -427,26 +555,32 @@ func _devil_hand(u: Fight.Unit, delta: float, side := "L") -> void:
 		else:
 			d.release()
 		d.reach = move_toward(d.reach, 0.0, delta)
+		_glint(u.id, Vector3.ZERO, 0.0, RED)
+		d.cue_glow(side, 0.0, RED, Vector3.ZERO)
 		return
 	d.reach = move_toward(d.reach, 0.35, delta * 0.8)
 	var h := 0.9
 	var p := u.pos - u.face * 1.0                  # 손목은 손끝보다 뒤에
 	var k := 1.0 - clampf(u.st / maxf(u.total, 0.01), 0.0, 1.0)
 	if u.state == "wind":
+		var nx := next_hit(u)
+		var left := 9.0
+		if nx:                                         # 이어지는 공격은 한 대마다 다시 든다
+			k = nx.t / nx.dur
+			left = nx.dur - nx.t
 		match u.atk.get("cue", ""):
 			"slam":
 				h = lerpf(1.0, 6.5, smoothstep(0.0, 0.5, k))
-				if k > 0.93:
+				if left < 0.1:
 					h = 1.2
-				for te in fight.teles:
-					if te.owner == u and te.shape == "circle":
-						p = u.pos.lerp(te.pos, smoothstep(0.3, 0.8, k)) - Vector2(0, 0.8)
+				if nx and nx.shape == "circle":
+					p = u.pos.lerp(nx.pos, smoothstep(0.3, 0.8, k)) - Vector2(0, 0.8)
 			"thrust":
-				p -= u.face * 1.6 * smoothstep(0.0, 0.6, k)
-				h = 1.6
+				p -= u.face * 2.6 * smoothstep(0.0, 0.6, k)
+				h = lerpf(1.0, 2.4, smoothstep(0.0, 0.6, k))
 			"sweep":
-				p += u.face.orthogonal() * 2.4 * smoothstep(0.0, 0.6, k)
-				h = 1.3
+				p += u.face.orthogonal() * 3.6 * smoothstep(0.0, 0.6, k)
+				h = lerpf(1.0, 2.0, smoothstep(0.0, 0.6, k))
 			_:
 				h = 1.6 + sin(k * 22.0) * 0.4
 	if struck.has(u.id):
@@ -461,6 +595,9 @@ func _devil_hand(u: Fight.Unit, delta: float, side := "L") -> void:
 	if u.state == "enter":
 		h = lerpf(5.0, 0.9, k)
 	var w := Stage.at(p, h)
+	var sig := _signal(u, delta, d.to_world(d.hands[side]["pos"]) + Vector3(0, 0.02, 0.05), 0.45)
+	face_red = maxf(face_red, sig[0])                  # 손이 머리 위로 들려 안 보여도 얼굴이 붉어진다
+	d.cue_glow(side, sig[0] * 0.8 + sig[1] * 0.6, sig[2], d.to_world(d.hands[side]["pos"]))
 	if side == "L":
 		hand_tip = w
 		d.hold_l = w if d.hold_l == null else (d.hold_l as Vector3).lerp(w, 1.0 - exp(-delta * 16.0))
@@ -539,6 +676,8 @@ func _add_tele(te: Fight.Tele) -> void:
 	sm.set_shader_parameter("shape", {"line": 0, "circle": 1, "arc": 2}[te.shape])
 	sm.set_shader_parameter("size", sz)
 	sm.set_shader_parameter("ang", te.ang)
+	if fp and te.owner.def.boss and by_body(te):
+		sm.set_shader_parameter("faint", FAINT)
 	sm.set_shader_parameter("unblock", 1.0 if te.unblock else 0.0)
 	sm.set_shader_parameter("col", Color(1.0, 0.5, 0.02) if te.atk.get("fire", false) else (Color(1.0, 0.06, 0.10) if te.unblock else Color(1.0, 0.42, 0.08)))
 	var m := stage.put(pm, sm, Vector3.ZERO, self)

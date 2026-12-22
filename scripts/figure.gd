@@ -19,6 +19,9 @@ var walk := 0.0                            # 걷는 속도 (0~1)
 var wphase := 0.0
 var hurt_a := 0.0                          # 다친 정도 (0~1): 몸이 구부정해지고 다리를 전다
 var step_cb := Callable()
+var cue_all: ShaderMaterial                # 보스의 공격 신호: 온몸의 붉은 빛
+var cue_arm: ShaderMaterial                # 무기를 든 팔의 빛
+var cue_on := false
 
 static var cache := {}
 const HAND_SCALE := 1.65
@@ -119,6 +122,63 @@ func hit_flash(c := Color(1, 0.8, 0.6)) -> void:
 		m.material_overlay = flash_mat
 
 
+## 보스의 공격 신호. red: 막을 수 없는 공격의 붉은 빛 (0~1), glint: 때리기 직전의 번쩍임 (0~1), arm: 무기를 든 관절
+func cue_glow(red: float, glint: float, arm: String, c: Color) -> void:
+	if flash > 0.0:                           # 맞아서 번쩍이는 동안은 양보한다
+		return
+	if red <= 0.01 and glint <= 0.01:
+		if cue_on:
+			cue_on = false
+			for m in meshes:
+				m.material_overlay = null
+		return
+	if cue_all == null:
+		cue_all = cue_mat()
+		cue_arm = cue_mat()
+	cue_all.set_shader_parameter("amount", red * 0.7)
+	cue_all.set_shader_parameter("base", 0.2)
+	cue_arm.set_shader_parameter("amount", red * 1.1 + glint * 1.1)
+	cue_arm.set_shader_parameter("base", 0.35 + 0.4 * glint)
+	cue_arm.set_shader_parameter("col", c)
+	cue_on = true
+	var held: Node3D = p.get(arm)
+	for m in meshes:
+		m.material_overlay = cue_arm if held and (m == held or held.is_ancestor_of(m)) else cue_all
+
+
+static func cue_mat() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/cue.gdshader")
+	return m
+
+
+## 무기 끝의 세상 자리: 팔뚝 조각에서 앞으로 가장 멀리 나온 곳
+func weapon_tip(arm: String) -> Vector3:
+	var held: Node3D = p.get(arm)
+	if held == null:
+		return global_position + Vector3.UP * global_basis.get_scale().y * 1.4
+	if not tips.has(arm):
+		var pts: Array = []
+		var far := -INF
+		for m in meshes:
+			if m == held or held.is_ancestor_of(m):
+				var to: Transform3D = held.global_transform.affine_inverse() * m.global_transform
+				for v in m.mesh.get_faces():
+					pts.append(to * v)
+					far = maxf(far, pts[-1].z)
+		var sum := Vector3.ZERO
+		var n := 0
+		for v in pts:
+			if v.z > far - 0.06:
+				sum += v
+				n += 1
+		tips[arm] = sum / maxi(n, 1)
+	return held.global_transform * (tips[arm] as Vector3)
+
+
+var tips := {}                             # 관절 -> 무기 끝 (관절 기준)
+
+
 # ---------------------------------------------------------------- 자세
 static func rest(armed := true) -> Dictionary:
 	return {"ArmR": Vector3(-0.25, 0, -0.12), "ForeR": Vector3(-0.75 if armed else -0.3, 0, 0), "ArmL": Vector3(-0.3, 0, 0.15), "ForeL": Vector3(-0.35, 0, 0)}
@@ -161,6 +221,43 @@ static func strike_pose(cue: String) -> Dictionary:
 		"weave":
 			return {"ArmR": Vector3(-1.2, 0, -1.2), "ArmL": Vector3(-1.2, 0, 1.2), "Head": Vector3(-0.2, 0, 0)}
 	return rest()
+
+
+## 보스의 준비 자세: 바닥을 보지 않아도 무엇이 올지 읽히게 크게 벌린다. left 는 때리기까지 남은 시간(초)
+const BOSS_WIND := {
+	"thrust": {"Body": Vector3(-0.05, -0.55, 0), "Head": Vector3(0, 0.4, 0), "ArmR": Vector3(0.35, 0, -0.25), "ArmL": Vector3(-0.35, 0, 0), "LegL": Vector3(-0.35, 0, 0), "ShinL": Vector3(0.35, 0, 0), "LegR": Vector3(0.25, 0, 0)},
+	"sweep": {"Body": Vector3(0.1, -0.55, -0.12), "Head": Vector3(0, 0.35, 0), "ArmR": Vector3(-0.35, 0, -0.45), "ForeR": Vector3(0.45, 0, 0), "ArmL": Vector3(-0.5, 0, 0.3), "LegL": Vector3(-0.45, 0, 0), "ShinL": Vector3(0.4, 0, 0), "LegR": Vector3(0.35, 0, 0)},
+	"slam": {"Body": Vector3(-0.08, 0, 0), "Head": Vector3(0.1, 0, 0), "ArmR": Vector3(0.2, 0, 0), "ArmL": Vector3(-0.35, 0, 0), "LegL": Vector3(-0.4, 0, 0), "ShinL": Vector3(0.45, 0, 0), "LegR": Vector3(0.2, 0, 0)},
+}
+
+static func boss_pose(cue: String, k: float, left: float) -> Dictionary:
+	if BOSS_WIND.has(cue) and left < SWING_LEAD:         # 몸이 때리는 순간과 맞게 조금 먼저 휘두른다
+		return strike_pose(cue)
+	var want := wind_pose(cue, k)
+	if BOSS_WIND.has(cue):
+		var e := smoothstep(0.0, 0.6, k)
+		var coil := 0.18 * smoothstep(0.45, 0.2, left)     # 번쩍인 뒤 한 번 더 감는다
+		var more: Dictionary = BOSS_WIND[cue]
+		for n in more:
+			want[n] = want.get(n, Vector3.ZERO) + more[n] * (e + coil)
+	return want
+
+
+const SWING_LEAD := 0.07
+
+
+# 왼손잡이로 뒤집는다
+static func mirror(want: Dictionary) -> Dictionary:
+	var out := {}
+	for n in want:
+		var v: Vector3 = want[n]
+		var q: String = n
+		if n.ends_with("R"):
+			q = n.trim_suffix("R") + "L"
+		elif n.ends_with("L"):
+			q = n.trim_suffix("L") + "R"
+		out[q] = Vector3(v.x, -v.y, -v.z)
+	return out
 
 
 static func open_pose(t: float) -> Dictionary:           # 비틀거리는 빈틈
