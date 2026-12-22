@@ -417,6 +417,11 @@ func _tactics() -> void:
 	g._strike()
 	ok(g.stats["stun"] == 1, "기절은 튕겨낼 때마다 한 번만", g.stats["stun"])
 	_swats(p)
+	var bb := fight(p, [{"e": "executioner", "x": 0.0, "y": 0.0}], true)
+	var nb := fight(p, [{"e": "butcher", "x": 0.0, "y": 0.0}], false)
+	bb.units[0].max_hp = 200
+	nb.units[0].max_hp = 200
+	ok(bb.burst_dmg(bb.units[0], 1.0) == roundi(15 * 0.7) and nb.burst_dmg(nb.units[0], 1.0) == 15, "출혈이 터지는 피해는 보스에게만 30% 줄어든다", [bb.burst_dmg(bb.units[0], 1.0), nb.burst_dmg(nb.units[0], 1.0)])
 	# 구르기는 사냥만
 	var rolled := []
 	for t in ["charge", "guard", "hunt"]:
