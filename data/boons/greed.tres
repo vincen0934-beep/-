@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="BoonDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/boon_def.gd" id="1_gf411"]
+
+[resource]
+script = ExtResource("1_gf411")
+id = "greed"
+name = "탐욕의 가호"
+desc = "일반전 승리 보상에 영혼 조각 3개를 더한다."
+color = Color(1, 0.8, 0.25, 1)

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="BoonDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/boon_def.gd" id="1_ue3m1"]
+
+[resource]
+script = ExtResource("1_ue3m1")
+id = "patience"
+name = "인내의 가호"
+desc = "전투마다 처음 받는 피해를 1회 무효로 한다."
+color = Color(0.5, 0.75, 1, 1)

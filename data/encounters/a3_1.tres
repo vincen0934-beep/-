@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="EncounterDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_def.gd" id="1_6na83"]
+
+[resource]
+script = ExtResource("1_6na83")
+id = "a3_1"
+title = "다시 울리는 종"
+units = Array[Dictionary]([{
+"e": "hammerer",
+"x": -2.5,
+"y": -4.5
+}, {
+"e": "nailer",
+"x": 2.5,
+"y": -4.5
+}, {
+"e": "spinner",
+"x": 0.0,
+"y": -6.0
+}])
+hp_mul = 2.05
+dmg_mul = 1.85

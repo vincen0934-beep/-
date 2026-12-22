@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_wli6s"]
+
+[resource]
+script = ExtResource("1_wli6s")
+id = "gallows_rope"
+name = "교수대 밧줄"
+rarity = "희귀"
+price = 14
+desc = "회피에 성공하면 공격한 적에게 피해 8을 준다. 재사용 1초. [그림자 망토와 함께: 목매단 그림자]"
+effect = "noose"
+p = {
+"cd": 1.0,
+"dmg": 8
+}

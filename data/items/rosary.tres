@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_ay6a6"]
+
+[resource]
+script = ExtResource("1_ay6a6")
+id = "rosary"
+name = "수도사의 묵주"
+rarity = "희귀"
+price = 14
+desc = "방어에 성공하면 체력 1을 회복한다. 재사용 1.5초. [가시 방패테와 함께: 고행자]"
+mods = {
+"armor": 1
+}
+effect = "rosary"
+p = {
+"cd": 1.5,
+"heal": 1
+}

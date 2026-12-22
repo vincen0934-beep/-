@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_ltxgc"]
+
+[resource]
+script = ExtResource("1_ltxgc")
+id = "clock_heart"
+name = "태엽 심장"
+rarity = "희귀"
+price = 14
+desc = "직접 타격 5회마다 태엽이 한 번 더 쳐서 그 타격의 절반만큼 피해를 더 준다. [장의사의 못과 함께: 태엽 관]"
+effect = "echo"
+p = {
+"every": 5,
+"mul": 0.5
+}

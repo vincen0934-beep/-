@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="BoonDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/boon_def.gd" id="1_mhoig"]
+
+[resource]
+script = ExtResource("1_mhoig")
+id = "courage"
+name = "용기의 가호"
+desc = "적이 하나만 남아 있는 동안 공격력이 2 는다."
+color = Color(1, 0.6, 0.2, 1)

@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_def.gd" id="1_pktlh"]
+
+[resource]
+script = ExtResource("1_pktlh")
+id = "knotter"
+name = "매듭 늙은이"
+model = "knotter"
+size = 1.12
+max_hp = 125
+speed = 1.7
+radius = 0.55
+special = "knotshield"
+behavior = "매듭이 살아 있는 동안 받는 피해가 절반이 된다. 매듭부터 끊어야 한다."
+danger = "갈고리: 넓은 부채꼴 1.0초 뒤 피해 {hook}"
+attacks = Array[Dictionary]([{
+"cd": 1.0,
+"cue": "weave",
+"dmg": 9,
+"id": "thread",
+"life": 6.0,
+"max": 12.0,
+"min": 0.0,
+"name": "실 조이기",
+"open": 2.0,
+"rest": 0.4,
+"shape": "thread",
+"span": 4.0,
+"unblock": true,
+"w": 1.0,
+"wind": 0.9
+}, {
+"ang": 65.0,
+"cd": 1.0,
+"cue": "sweep",
+"dmg": 9,
+"id": "hook",
+"max": 2.3,
+"min": 0.0,
+"name": "갈고리",
+"open": 1.2,
+"rad": 2.8,
+"rest": 0.6,
+"shape": "arc",
+"w": 2.2,
+"wind": 1.0
+}])

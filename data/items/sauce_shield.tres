@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_ct5sg"]
+
+[resource]
+script = ExtResource("1_ct5sg")
+id = "sauce_shield"
+name = "종지기 방패"
+desc = "방어에 성공하면 공격자에게 피해 4를 준다. 재사용 1초. [금 간 성종과 함께: 종지기]"
+effect = "reflect"
+p = {
+"cd": 1.0,
+"dmg": 4
+}

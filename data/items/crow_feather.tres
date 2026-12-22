@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_nogiw"]
+
+[resource]
+script = ExtResource("1_nogiw")
+id = "crow_feather"
+name = "까마귀 깃털"
+desc = "치명타율이 12%p 늘어난다. [유리 심장과 함께: 깨진 거울]"
+mods = {
+"crit": 0.12
+}

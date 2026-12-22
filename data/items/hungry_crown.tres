@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_nlq2m"]
+
+[resource]
+script = ExtResource("1_nlq2m")
+id = "hungry_crown"
+name = "굶주린 왕관"
+rarity = "저주"
+price = 6
+desc = "직접 공격 피해가 50% 늘지만 전투 중 5초마다 체력이 2 줄어든다. 이것으로 죽지는 않는다. [순교자의 못과 함께: 피의 왕관]"
+mods = {
+"dmg": 0.5
+}
+effect = "hunger"
+p = {
+"cost": 2,
+"every": 5.0
+}

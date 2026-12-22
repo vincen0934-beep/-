@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="EncounterDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_def.gd" id="1_i4gqy"]
+
+[resource]
+script = ExtResource("1_i4gqy")
+id = "a3_4"
+title = "손가락과 망치"
+units = Array[Dictionary]([{
+"e": "hand",
+"x": -3.0,
+"y": -4.5
+}, {
+"e": "hammerer",
+"x": 0.0,
+"y": -5.0
+}, {
+"e": "maid",
+"x": 3.0,
+"y": -4.5
+}])
+hp_mul = 2.2345
+dmg_mul = 2.0165

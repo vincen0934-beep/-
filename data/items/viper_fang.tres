@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_shjgu"]
+
+[resource]
+script = ExtResource("1_shjgu")
+id = "viper_fang"
+name = "독사 송곳니"
+desc = "치명타가 터지면 대상에게 6초 독을 건다 (독에 걸린 적은 공격이 약해진다). [썩은 향로와 함께: 역병]"
+mods = {
+"crit": 0.05
+}
+effect = "venom"
+p = {
+"time": 6.0
+}

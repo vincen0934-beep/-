@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="BoonDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/boon_def.gd" id="1_kgsko"]
+
+[resource]
+script = ExtResource("1_kgsko")
+id = "revenge"
+name = "복수의 가호"
+desc = "피해를 받으면 3초간 공격력이 3 는다. 겹치지 않고 시간만 갱신된다."
+color = Color(1, 0.25, 0.1, 1)

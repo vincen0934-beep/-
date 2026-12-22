@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_8kdph"]
+
+[resource]
+script = ExtResource("1_8kdph")
+id = "liar_tongue"
+name = "거짓말쟁이의 혀"
+rarity = "저주"
+price = 6
+desc = "방어력이 3 늘지만 공격력이 2 줄어든다."
+mods = {
+"armor": 3,
+"atk": -2
+}

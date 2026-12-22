@@ -1,0 +1,49 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_def.gd" id="1_oqm71"]
+
+[resource]
+script = ExtResource("1_oqm71")
+id = "spinner"
+name = "실 잣는 아이"
+model = "spinner"
+max_hp = 44
+speed = 1.8
+radius = 0.35
+keep = 5.0
+ranged = true
+special = "weaver"
+behavior = "붉은 실로 길을 막는다. 가운데 매듭을 끊으면 실이 풀리고 아이가 비틀거린다."
+danger = "실 조이기: 매듭을 두고 6초가 지나면 실이 조여 피해 {thread}, 방어 불가"
+attacks = Array[Dictionary]([{
+"cd": 4.5,
+"cue": "weave",
+"dmg": 8,
+"id": "thread",
+"life": 6.0,
+"max": 13.0,
+"min": 0.0,
+"name": "실 조이기",
+"open": 2.0,
+"rest": 0.5,
+"shape": "thread",
+"span": 3.6,
+"unblock": true,
+"w": 1.0,
+"wind": 0.9
+}, {
+"ang": 45.0,
+"cd": 1.2,
+"cue": "claw",
+"dmg": 5,
+"id": "prick",
+"max": 1.3,
+"min": 0.0,
+"name": "북 찌르기",
+"open": 0.8,
+"rad": 1.7,
+"rest": 0.5,
+"shape": "arc",
+"w": 2.0,
+"wind": 0.7
+}])

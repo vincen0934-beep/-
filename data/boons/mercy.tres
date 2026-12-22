@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="BoonDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/boon_def.gd" id="1_7s2k7"]
+
+[resource]
+script = ExtResource("1_7s2k7")
+id = "mercy"
+name = "자비의 가호"
+desc = "일반전에서 승리하면 체력을 5 더 회복한다."
+color = Color(0.6, 1, 0.6, 1)

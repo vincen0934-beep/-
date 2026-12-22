@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_def.gd" id="1_4op2f"]
+
+[resource]
+script = ExtResource("1_4op2f")
+id = "starved"
+name = "굶은 자"
+model = "starved"
+max_hp = 18
+speed = 2.6
+radius = 0.38
+behavior = "떼 지어 달려들어 손톱으로 할퀸다."
+danger = "할퀴기: 0.7초 웅크린 뒤 앞쪽을 긁어 피해 {claw}"
+attacks = Array[Dictionary]([{
+"ang": 55.0,
+"cd": 1.1,
+"cue": "claw",
+"dmg": 4,
+"id": "claw",
+"max": 1.5,
+"min": 0.0,
+"name": "할퀴기",
+"open": 0.8,
+"rad": 1.9,
+"rest": 0.5,
+"shape": "arc",
+"w": 1.0,
+"wind": 0.7
+}])

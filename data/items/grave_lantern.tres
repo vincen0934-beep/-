@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_ctcc6"]
+
+[resource]
+script = ExtResource("1_ctcc6")
+id = "grave_lantern"
+name = "묘지기 등불"
+desc = "적을 쓰러뜨릴 때마다 체력 1을 회복한다. [묵은 피 한 병과 함께: 밤샘]"
+effect = "lantern"
+p = {
+"heal": 1
+}

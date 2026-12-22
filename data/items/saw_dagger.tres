@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_kkd56"]
+
+[resource]
+script = ExtResource("1_kkd56")
+id = "saw_dagger"
+name = "톱니 단검"
+desc = "적중 3회마다 대상에게 4초간 초당 2의 출혈을 건다. 다시 걸면 남은 시간에 4초가 더해진다 (최대 12초, 돌격의 출혈과도 겹친다). [녹슨 쇠갈고리와 함께: 갈고리 톱니]"
+effect = "bleed"
+p = {
+"dps": 2,
+"every": 3,
+"time": 4.0
+}

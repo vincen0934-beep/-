@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_7sex7"]
+
+[resource]
+script = ExtResource("1_7sex7")
+id = "old_blood"
+name = "묵은 피 한 병"
+rarity = "희귀"
+price = 14
+desc = "전투를 시작할 때 체력 5를 회복한다. [묘지기 등불과 함께: 밤샘]"
+effect = "sip"
+p = {
+"heal": 5
+}

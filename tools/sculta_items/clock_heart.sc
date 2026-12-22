@@ -1,0 +1,5 @@
+_lobes = sphere(0.24, segs=20, at=[(-0.15, 0, 0.16), (0.15, 0, 0.16)])
+_point = cone(0.3, 0.02, 0.48, segs=20) | rot(180, 0, 0) | scale(1, 0.7, 1) | move(0, 0, 0.05)
+heart = _lobes | add(_point) | mat("heart_flesh", color=(0.45, 0.08, 0.08), roughness=0.5)
+cog = gear(10, module=0.05, h=0.06, bore=0.03) | rot(90, 0, 0) | move(0, -0.25, 0.05) | mat("brass", color=(0.82, 0.66, 0.28), metallic=0.88, roughness=0.28)
+key = tube([(0, 0, 0.3), (0, 0, 0.52)], r=0.02) | add(torus(0.07, 0.018, segs=16, rings=6) | rot(90, 0, 0) | move(0, 0, 0.6)) | mat("brass2", color=(0.82, 0.66, 0.28), metallic=0.88, roughness=0.28)

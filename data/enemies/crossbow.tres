@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_def.gd" id="1_x0hbw"]
+
+[resource]
+script = ExtResource("1_x0hbw")
+id = "crossbow"
+name = "석궁병"
+model = "crossbow"
+max_hp = 15
+speed = 1.7
+keep = 6.5
+ranged = true
+behavior = "뒤로 물러나며 화살을 쏜다. 붙으면 약하다."
+danger = "저격: 1.1초 조준한 뒤 곧게 날아와 피해 {bolt}"
+attacks = Array[Dictionary]([{
+"cd": 1.7,
+"cue": "aim",
+"dmg": 6,
+"id": "bolt",
+"len": 14.0,
+"max": 13.0,
+"min": 0.0,
+"name": "저격",
+"open": 0.4,
+"rest": 0.4,
+"shape": "bolt",
+"w": 1.0,
+"wid": 0.35,
+"wind": 1.1
+}])

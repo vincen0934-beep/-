@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_vuuxf"]
+
+[resource]
+script = ExtResource("1_vuuxf")
+id = "hunter_eye"
+name = "사냥꾼의 눈"
+desc = "체력이 35% 이하인 적에게 주는 직접 공격 피해가 30% 늘어난다. [사형수 두건과 함께: 참수]"
+effect = "execute"
+p = {
+"at": 0.35,
+"mul": 0.3
+}

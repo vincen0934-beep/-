@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_278hb"]
+
+[resource]
+script = ExtResource("1_278hb")
+id = "old_boots"
+name = "낡은 군화"
+desc = "회피 재사용 시간이 25% 줄어든다. [그림자 단도와 함께: 소매치기]"
+mods = {
+"dodge_cd": -0.25
+}

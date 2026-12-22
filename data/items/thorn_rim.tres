@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_veu1k"]
+
+[resource]
+script = ExtResource("1_veu1k")
+id = "thorn_rim"
+name = "가시 방패테"
+desc = "정확히 막으면(패리) 공격자에게 피해 6을 준다. 수비와 잘 맞는다. [수도사의 묵주와 함께: 고행자]"
+effect = "thorn"
+p = {
+"dmg": 6
+}

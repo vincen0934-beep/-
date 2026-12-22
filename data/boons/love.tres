@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="BoonDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/boon_def.gd" id="1_hp0m5"]
+
+[resource]
+script = ExtResource("1_hp0m5")
+id = "love"
+name = "사랑의 가호"
+desc = "최대 체력과 현재 체력이 각각 10 늘어난다."
+color = Color(1, 0.45, 0.5, 1)

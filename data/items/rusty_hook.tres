@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_0yoli"]
+
+[resource]
+script = ExtResource("1_0yoli")
+id = "rusty_hook"
+name = "녹슨 쇠갈고리"
+desc = "출혈 중인 적을 직접 타격하면 공격력이 2 늘어난다. [톱니 단검과 함께: 갈고리 톱니]"
+effect = "hook"
+p = {
+"dmg": 2
+}
