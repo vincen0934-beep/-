@@ -630,7 +630,7 @@ func _prep() -> void:
 		if r.hp < r.max_hp() * 0.6:
 			side_box.add_child(_label("들어갈 때 체력이 %d까지 회복된다." % ceili(r.max_hp() * 0.6), 14, GOOD, null, true))
 		side_box.add_child(_label("전술  %s  ·  %s" % [RunState.TACTICS[r.tactic], BOSS_TEXT[r.tactic]], 14, GOLD, null, true))
-		side_box.add_child(_label("WASD 이동 · 마우스 시점 · 왼쪽 클릭 공격 · 오른쪽 클릭 방어" + (" · Space 회피" if r.tactic == "hunt" else "") + "\n공격이 닿기 직전 0.25초 안에 막으면 피해 없이 튕겨 낸다.\nF 패링: 왼팔의 방패로 공격을 쳐낸다. %d번 쳐내면 보스의 자세가 무너지고, 다음 공격이 %d배의 치명 일격이 된다. 헛치면 무방비다. 붉은 예고는 쳐낼 수 없다." % [Fight.POSTURE, int(Fight.RIPOSTE_MUL)], 14, DIM, null, true))
+		side_box.add_child(_label("WASD 이동 · 마우스 시점 · 왼쪽 클릭 공격 · 오른쪽 클릭 방어" + (" · Space 회피" if r.tactic == "hunt" else "") + "\n공격이 닿기 직전 0.25초 안에 막으면 피해 없이 튕겨 낸다.\nF 패링: 왼팔의 방패로 공격을 쳐낸다. %d번 쳐내면 보스의 자세가 무너지고, 다음 공격이 %d배의 치명 일격이 된다. 헛치면 무방비다.\n바닥보다 보스의 몸을 본다. 무기가 번쩍이면 곧 때린다. 붉게 빛나는 공격은 막거나 쳐낼 수 없으니 피한다." % [Fight.POSTURE, int(Fight.RIPOSTE_MUL)], 14, DIM, null, true))
 	var go := _button("투구 안으로 들어간다" if enc.boss else "전투 시작", func(): m.act("start"), true, 21)
 	go.custom_minimum_size.y = 50
 	side_box.add_child(go)

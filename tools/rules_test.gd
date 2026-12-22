@@ -417,6 +417,7 @@ func _tactics() -> void:
 	g._strike()
 	ok(g.stats["stun"] == 1, "기절은 튕겨낼 때마다 한 번만", g.stats["stun"])
 	_swats(p)
+	_boss_cues()
 	var bb := fight(p, [{"e": "executioner", "x": 0.0, "y": 0.0}], true)
 	var nb := fight(p, [{"e": "butcher", "x": 0.0, "y": 0.0}], false)
 	bb.units[0].max_hp = 200
@@ -916,3 +917,19 @@ func _swats(p: RunState) -> void:
 	g.crit = -9.0
 	g._strike()
 	ok(g.stats["riposte"] == 1 and big == (b - u.hp) * 3 and g.riposte == null, "무너진 보스에게 넣는 첫 공격만 치명 일격이다", [big, b - u.hp])
+
+
+# 보스의 공격마다 몸으로 읽는 것(바닥을 흐리게)과 바닥에서 터지는 것(그대로)이 맞게 갈린다
+func _boss_cues() -> void:
+	var faint := {}
+	for q in ["executioner", "widow", "contract", "contract_r", "devil_face"]:
+		for a in DB.enemy(q).attacks:
+			var te := Fight.Tele.new()
+			for st in a.get("steps", [{}]):
+				te.atk = a.duplicate()
+				te.atk.merge(st, true)
+				te.shape = st.get("k", {"line": "line", "arc": "arc"}.get(a["shape"], "circle"))
+				if BoardView.by_body(te):
+					faint[a["id"]] = true
+	var want := ["nail", "hammer", "triple", "late", "chain", "sweep", "leap", "grab"]
+	ok(faint.size() == want.size() and want.all(func(x): return faint.has(x)), "보스: 찌르기, 휩쓸기, 내려찍기만 바닥 예고가 흐리다", faint.keys())

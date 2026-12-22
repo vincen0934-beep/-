@@ -135,6 +135,8 @@ var lunge := 0.0                            # 죽음 연출: 얼굴을 들이미
 var lunge_to := Vector3.ZERO                # 얼굴이 닿을 곳 (세계 좌표)
 var lunge_from := Vector3.ZERO              # 들이밀기 시작할 때의 얼굴 자리
 var base_pos := Vector3.ZERO
+var cue_mat: ShaderMaterial                # 3막 보스의 공격 신호: 손 둘레만 빛난다
+var arms: MeshInstance3D
 
 
 func setup(game) -> void:
@@ -156,7 +158,7 @@ func setup(game) -> void:
 	fur.metallic_specular = 0.25
 	fur.cull_mode = BaseMaterial3D.CULL_DISABLED
 	body.set_surface_override_material(0, fur)
-	var arms: MeshInstance3D = scn.find_child("VesperHands", true, false)
+	arms = scn.find_child("VesperHands", true, false)
 	var skin: StandardMaterial3D = arms.mesh.surface_get_material(0).duplicate()
 	skin.vertex_color_use_as_albedo = true      # 블렌더의 풍화(Weathering) 얼룩
 	skin.roughness = 1.0
@@ -220,6 +222,37 @@ func from_world(p: Vector3) -> Vector3:
 
 func _rest_hand(s: String) -> Vector3:
 	return Vector3(_sx(s) * 0.33 * lerpf(1.0, BODY, 0.7), TABLE_Y + 0.05 * BODY, -0.52)
+
+
+## 3막 보스의 공격 신호. s: L/R 손, amount: 세기 (0 이면 끔), c: 빛깔, p: 빛날 자리
+func cue_glow(s: String, amount: float, c: Color, p: Vector3) -> void:
+	if cue_mat == null:
+		if amount <= 0.0:
+			return
+		cue_mat = Figure.cue_mat()
+		cue_mat.set_shader_parameter("near", 0.34)
+		cue_mat.set_shader_parameter("base", 0.35)
+		arms.material_overlay = cue_mat
+	var k := "" if s == "L" else "_b"
+	cue_mat.set_shader_parameter("amount" + k, amount)
+	cue_mat.set_shader_parameter("col" + k, c)
+	cue_mat.set_shader_parameter("at" + ("_a" if s == "L" else "_b"), p)
+
+
+func face_glow(amount: float) -> void:     # 3페이지: 불을 뿜기 전에 얼굴이 붉어진다
+	if amount <= 0.01:
+		face.material_overlay = null
+		return
+	if face.material_overlay == null:
+		face.material_overlay = Figure.cue_mat()
+	face.material_overlay.set_shader_parameter("amount", amount)
+
+
+func cue_clear() -> void:
+	face.material_overlay = null
+	if cue_mat:
+		arms.material_overlay = null
+		cue_mat = null
 
 
 # 오른손을 p 로 부른다. pose 는 HOLDS, tip 이면 검지 손톱 끝이 p 에 닿는다

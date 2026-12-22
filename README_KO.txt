@@ -17,6 +17,7 @@
             적을 왼쪽 클릭하면 악마의 손가락이 튕긴다 (전투마다 2번, 첫 번째 무료, 다음은 영혼 조각 5개)
   보스전    WASD 이동, 마우스 시점, 왼쪽 클릭 공격, 오른쪽 클릭 방어, F 패링, Space 회피 (사냥)
             패링은 왼팔의 방패로 쳐낸다. 두 번 쳐내면 보스의 자세가 무너지고 다음 공격이 3배로 들어간다
+            보스의 몸을 보고 피한다. 때리기 0.4초 전에 무기가 번쩍이며 소리가 나고, 막을 수 없는 공격은 붉게 빛난다
   Esc       멈춤, 설정, 연출 건너뛰기
   Space     도입에서 3초 동안 누르고 있으면 책상 앞으로 건너뛴다
 
@@ -40,6 +41,7 @@
   병사 기본 능력치, 상점 값   scripts/run_state.gd 위쪽
   막기, 회피, 정확한 방어     scripts/combat/fight.gd 위쪽
   일반 몬스터의 평타          피해는 make_data.gd 의 jab (안 적으면 2), 간격과 거리는 fight.gd 위쪽의 JAB_
+  보스의 공격 신호            scripts/board_view.gd 위쪽의 FAINT(바닥 진하기), GLINT_LEAD(번쩍이는 때), 준비 자세는 figure.gd 의 BOSS_WIND
   튕기기 횟수, 값, 감속       scripts/combat/fight.gd 위쪽의 FLICK_, 강한 공격 기준은 STRONG_DMG
   자동 병사의 전술            scripts/combat/auto_ai.gd
   악마의 대사                 scripts/main.gd 의 LINES

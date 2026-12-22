@@ -7,6 +7,7 @@ uniform float ang = 45.0;
 uniform float fill = 0.0;            // 0 -> 1 터지는 순간
 uniform float unblock = 0.0;
 uniform float glow = 1.0;            // 차례로 터질 때 다음 것은 1, 나중 것은 어둡게
+uniform float faint = 1.0;           // 보스의 몸을 보고 피할 공격은 바닥을 흐리게 (board_view.gd 의 FAINT)
 uniform vec4 col : source_color = vec4(1.0, 0.25, 0.05, 1.0);
 
 float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
@@ -45,5 +46,5 @@ void fragment() {
 	rgb = mix(rgb, vec3(0.02, 0.0, 0.0), crack * 0.9);
 	a = max(a, crack * 0.95 * inside);
 	ALBEDO = rgb * mix(0.35, 1.0, glow);
-	ALPHA = clamp(a, 0.0, 1.0) * mix(0.55, 1.0, glow);
+	ALPHA = clamp(a, 0.0, 1.0) * mix(0.55, 1.0, glow) * faint;
 }
