@@ -7,11 +7,39 @@ script = ExtResource("1_luxhl")
 id = "a2_3e"
 title = "매듭방"
 elite = true
-elite_note = "실타래 껍질: 매듭이 살아 있는 동안 받는 피해가 절반이 된다."
+elite_note = "실타래 껍질: 늙은이 둘이 번갈아 실을 친다. 제 매듭이 살아 있는 동안 받는 피해가 절반이 된다."
 units = Array[Dictionary]([{
 "e": "knotter",
-"x": 0.0,
+"x": -2.2,
 "y": -4.5
+}, {
+"e": "knotter",
+"x": 2.2,
+"y": -4.5
+}, {
+"e": "rag_doll",
+"x": -4.5,
+"y": -4.0
+}, {
+"e": "rag_doll",
+"x": 4.5,
+"y": -4.0
+}, {
+"e": "rag_doll",
+"x": -1.0,
+"y": -3.0
+}, {
+"e": "rag_doll",
+"x": 1.0,
+"y": -3.0
+}, {
+"e": "maid",
+"x": 0.0,
+"y": -5.5
+}, {
+"e": "needler",
+"x": 0.0,
+"y": -6.2
 }])
-hp_mul = 2.3
-dmg_mul = 2.0
+hp_mul = 1.875
+dmg_mul = 0.9199999999999999

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_187ae"]
+
+[resource]
+script = ExtResource("1_187ae")
+id = "night_veil"
+name = "밤의 장막"
+rarity = "영웅"
+price = 24
+desc = "이동 속도가 10% 늘고 회피 대기가 20% 줄어든다. 빈틈을 보인 적에게 주는 직접 피해가 40% 늘어난다."
+traits = Array[String](["shade", "curse"])
+mods = {
+"dodge_cd": -0.2,
+"open_dmg": 0.4,
+"speed": 0.1
+}

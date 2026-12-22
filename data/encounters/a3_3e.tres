@@ -5,13 +5,45 @@
 [resource]
 script = ExtResource("1_ksl4c")
 id = "a3_3e"
-title = "먼저 온 병사"
+title = "먼저 온 병사들"
 elite = true
-elite_note = "되갚음: 네 번 맞을 때마다 곧바로 넓게 되받아친다."
+elite_note = "되갚음: 병사 둘 모두, 네 번 맞을 때마다 곧바로 넓게 되받아친다."
 units = Array[Dictionary]([{
 "e": "armor",
-"x": 0.0,
+"x": -2.2,
 "y": -4.5
+}, {
+"e": "armor",
+"x": 2.2,
+"y": -4.5
+}, {
+"e": "hand",
+"x": -4.5,
+"y": -4.0
+}, {
+"e": "hand",
+"x": 4.5,
+"y": -4.0
+}, {
+"e": "hand",
+"x": 0.0,
+"y": -3.5
+}, {
+"e": "cinder",
+"x": -1.0,
+"y": -5.5
+}, {
+"e": "cinder",
+"x": 1.0,
+"y": -5.5
+}, {
+"e": "needler",
+"x": 3.5,
+"y": -6.0
+}, {
+"e": "clerk",
+"x": -3.5,
+"y": -6.0
 }])
-hp_mul = 3.0210000000000004
-dmg_mul = 2.279
+hp_mul = 1.9716
+dmg_mul = 0.78016

@@ -104,9 +104,12 @@ var door_jolt := 0.0                       # 문이 닫힐 때 시점이 흔들�
 var vm: Node3D                             # 투구 안에서 보이는 두 손
 var vm_r: Node3D
 var vm_l: Node3D
-var press := {"attack": false, "dodge": false}
+var press := {"attack": false, "dodge": false, "parry": false}
 var bob := 0.0
 var strike_a := 0.0
+var thrust_a := 0.0                         # 치명 일격: 깊이 찌른 정도
+var swat_a := 0.0                           # 쳐낸 순간 왼팔이 받는 충격
+var freeze := 0.0                           # 쳐낸 순간 멎는 시간 (판정에는 영향이 없다)
 var fall_a := 0.0
 
 
@@ -1136,7 +1139,7 @@ func _leave_helmet() -> void:
 	stage.cam.near = 0.03
 	stage.me.head = false
 	fall_a = 0.0
-	press = {"attack": false, "dodge": false}
+	press = {"attack": false, "dodge": false, "parry": false}
 
 
 func _possess() -> void:
@@ -1233,7 +1236,7 @@ func _intent() -> Dictionary:
 	mv = test_move if test_move != Vector2.ZERO else mv.limit_length(1.0)
 	var w := mv.rotated(-yaw)
 	var face := Vector2(-sin(yaw), -cos(yaw))
-	var it := {"move": w, "face": face, "attack": press["attack"], "block": Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or test_block, "dodge": Vector2.ZERO}
+	var it := {"move": w, "face": face, "attack": press["attack"], "block": Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or test_block, "parry": press["parry"], "dodge": Vector2.ZERO}
 	if press["dodge"]:
 		it["dodge"] = w if w.length() > 0.1 else -face
 	return it
@@ -1245,26 +1248,49 @@ var test_block := false
 
 
 func _step_boss(delta: float) -> void:
-	acc = minf(acc + delta, 0.1)
+	freeze = maxf(0.0, freeze - delta)
+	acc = minf(acc + delta * (0.08 if freeze > 0.0 else 1.0), 0.1)
 	while acc >= Fight.DT and fight.result == 0:
 		acc -= Fight.DT
 		var it := _intent()
-		press = {"attack": false, "dodge": false}
+		press = {"attack": false, "dodge": false, "parry": false}
 		if mode == "practice":
 			if it["move"].length() > 0.1: tried["move"] = true
 			if it["attack"]: tried["attack"] = true
 			if it["block"]: tried["block"] = true
+			if it["parry"]: tried["parry"] = true
 			if it["dodge"] != Vector2.ZERO: tried["dodge"] = true
 		fight.step(it)
 	board.update(delta)
 	_helmet_view(delta)
 	if mode == "practice":
-		if tried.size() >= (4 if fight.can_roll() else 3) and not busy:
+		if tried.size() >= (5 if fight.can_roll() else 4) and not busy:
 			tried["go"] = tried.get("go", 0.0) + delta
 			if tried["go"] > 0.8:
 				_start_boss()
 	elif fight.result != 0 and not busy:
 		_end_boss()
+
+
+# 왼팔 패링: 방패를 몸 안쪽(오른쪽)으로 감았다가, 손등으로 후려치듯 왼쪽 바깥 위로 뿌리고, 천천히 거둔다
+const SWAT_KEYS := [                       # 시간, 자리, 회전
+	[0.00, Vector3(-0.52, -0.42, -0.42), Vector3(0.25, PI - 0.45, -0.15)],
+	[0.10, Vector3(0.10, -0.20, -0.46), Vector3(0.12, PI + 0.55, 0.45)],
+	[0.17, Vector3(-0.18, -0.03, -0.60), Vector3(0.02, PI - 0.05, 0.05)],
+	[0.26, Vector3(-0.56, 0.06, -0.50), Vector3(-0.12, PI - 1.05, -0.55)],
+	[0.42, Vector3(-0.62, 0.02, -0.46), Vector3(-0.08, PI - 1.15, -0.60)],
+	[0.72, Vector3(-0.52, -0.42, -0.42), Vector3(0.25, PI - 0.45, -0.15)],
+]
+
+
+func swat_pose(at: float) -> Array:
+	for i in range(1, SWAT_KEYS.size()):
+		var a: Array = SWAT_KEYS[i - 1]
+		var b: Array = SWAT_KEYS[i]
+		if at <= b[0]:
+			var k := smoothstep(a[0], b[0], at)
+			return [(a[1] as Vector3).lerp(b[1], k), (a[2] as Vector3).lerp(b[2], k)]
+	return [SWAT_KEYS[-1][1], SWAT_KEYS[-1][2]]
 
 
 func _helmet_view(delta: float) -> void:
@@ -1304,6 +1330,20 @@ func _helmet_view(delta: float) -> void:
 		rr = Vector3(0.05, PI + 1.0, -0.4).lerp(rr, 1.0 - strike_a)
 	var lp := Vector3(-0.52, -0.42, -0.42)
 	var lr := Vector3(0.25, PI - 0.45, -0.15)
+	if thrust_a > 0.0:                         # 치명 일격: 칼을 곧게 찔러 넣고, 잠깐 버틴 뒤 뽑는다
+		thrust_a = maxf(0.0, thrust_a - delta * 1.5)
+		var th := smoothstep(0.0, 0.45, thrust_a)
+		rp = rp.lerp(Vector3(0.20, -0.27, -0.62), th)
+		rr = Vector3(lerpf(rr.x, -0.42, th), lerpf(rr.y, PI + 0.30, th), lerpf(rr.z, 0.0, th))
+		c.position += Basis(Vector3.UP, yaw) * Vector3(0, 0, -0.35 * Stage.U * th)
+	if f.swat >= 0.0:
+		var sw := swat_pose(f.swat)
+		lp = sw[0]
+		lr = sw[1]
+		rp += Vector3(0.10, -0.06, 0.12)
+	swat_a = move_toward(swat_a, 0.0, delta * 5.0)
+	lp += Vector3(0.05, -0.03, 0.10) * swat_a
+	lr += Vector3(0.0, 0.25, 0.2) * swat_a
 	if f.blocking:
 		lp = Vector3(-0.17, -0.02, -0.50)
 		lr = Vector3(0.06, PI - 0.1, 0.0)
@@ -1311,8 +1351,9 @@ func _helmet_view(delta: float) -> void:
 	var k1 := 1.0 - exp(-delta * 26.0)
 	vm_r.position = vm_r.position.lerp(rp + sway, k1)
 	vm_r.rotation = vm_r.rotation.lerp(rr, k1)
-	vm_l.position = vm_l.position.lerp(lp + sway * 0.8, k1)
-	vm_l.rotation = vm_l.rotation.lerp(lr, k1)
+	var k2 := 1.0 - exp(-delta * 45.0) if f.swat >= 0.0 else k1      # 휘두르는 팔은 늘어지지 않는다
+	vm_l.position = vm_l.position.lerp(lp + sway * 0.8, k2)
+	vm_l.rotation = vm_l.rotation.lerp(lr, k2)
 
 
 func _end_boss() -> void:
@@ -1478,6 +1519,12 @@ func _on_event(k: String, d: Dictionary) -> void:
 			strike_a = 1.0
 		"swing":
 			strike_a = 0.0
+		"swatted":
+			swat_a = 1.0
+			freeze = 0.12
+		"riposte":
+			thrust_a = 1.0
+			freeze = 0.16
 		"wind":
 			if mode == "fight" and not meta["flick_told"]:      # 첫 일반전에서 적이 처음 공격을 준비할 때 한 번만
 				meta["flick_told"] = true
@@ -1592,6 +1639,8 @@ func _input(e: InputEvent) -> void:
 		elif e is InputEventKey and e.pressed and not e.echo:
 			if e.physical_keycode == KEY_SPACE:
 				press["dodge"] = true
+			elif e.physical_keycode == KEY_F:
+				press["parry"] = true
 			elif e.keycode in [KEY_ENTER, KEY_KP_ENTER] and mode == "practice" and not busy:
 				_start_boss()
 

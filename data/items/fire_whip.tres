@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_606ov"]
+
+[resource]
+script = ExtResource("1_606ov")
+id = "fire_whip"
+name = "불타는 채찍"
+rarity = "희귀"
+price = 14
+desc = "광역: 때릴 때 앞에 있는 다른 적도 15%의 피해로 함께 벤다. 타격할 때마다 화상을 1 쌓는다."
+traits = Array[String](["gale", "ember"])
+mods = {
+"burn_hit": 1,
+"cleave": 0.15
+}

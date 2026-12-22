@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_orqdt"]
+
+[resource]
+script = ExtResource("1_orqdt")
+id = "last_bastion"
+name = "마지막 성채"
+rarity = "영웅"
+price = 24
+desc = "방어력이 2 늘고 전투마다 피해를 8까지 대신 받는 보호막을 두른다. 광역: 방어할 때마다 주변 적에게 방어력만큼 피해를 준다. 재사용 1초."
+traits = Array[String](["wall", "holy"])
+mods = {
+"armor": 2,
+"block_wave": 1,
+"ward": 8
+}

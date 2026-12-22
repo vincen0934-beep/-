@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_def.gd" id="1_ndh0f"]
+
+[resource]
+script = ExtResource("1_ndh0f")
+id = "bell_ringer"
+name = "종 치는 시종"
+model = "bell_ringer"
+max_hp = 24
+speed = 1.6
+keep = 6.0
+ranged = true
+jab = 1
+behavior = "뒤에서 종을 울려 다친 동료를 일으킨다. 먼저 쓰러뜨리거나 기절시키면 종이 끊긴다."
+danger = "치유의 종: 2초 뒤 다친 동료의 체력을 25% 되돌린다. 붙으면 종으로 후려쳐 피해 {swing}"
+attacks = Array[Dictionary]([{
+"bells": [0.6, 1.3, 1.95],
+"cd": 4.5,
+"cue": "weave",
+"dmg": 0,
+"heal": 0.25,
+"id": "mend",
+"max": 20.0,
+"min": 0.0,
+"name": "치유의 종",
+"open": 1.2,
+"rad": 9.0,
+"shape": "chant",
+"w": 3.0,
+"wind": 2.0
+}, {
+"ang": 55.0,
+"cd": 1.4,
+"cue": "sweep",
+"dmg": 5,
+"id": "swing",
+"max": 1.5,
+"min": 0.0,
+"name": "종 휘두르기",
+"open": 1.0,
+"rad": 2.0,
+"rest": 0.6,
+"shape": "arc",
+"w": 1.0,
+"wind": 0.9
+}])

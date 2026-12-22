@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_oc1i2"]
+
+[resource]
+script = ExtResource("1_oc1i2")
+id = "bone_top"
+name = "뼈 팽이"
+rarity = "희귀"
+price = 14
+desc = "광역: 타격 7회마다 한 바퀴 돌며 30%의 피해로 휩쓴다. 휩쓸기가 2회 빨라진다."
+traits = Array[String](["gale", "clock"])
+mods = {
+"whirl": 0.3,
+"whirl_fast": 2
+}

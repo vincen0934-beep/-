@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_def.gd" id="1_uhidp"]
+
+[resource]
+script = ExtResource("1_uhidp")
+id = "clerk"
+name = "계약 서기"
+model = "clerk"
+max_hp = 28
+speed = 1.8
+keep = 6.5
+ranged = true
+jab = 1
+behavior = "뒤에서 계약서를 읽어 동료를 재촉한다. 재촉받은 적은 6초 동안 공격이 30% 빨라진다. 먼저 쓰러뜨리는 것이 좋다."
+danger = "재촉: 1.8초 뒤 동료 모두가 빨라진다 · 깃펜: 곧게 날아와 피해 {quill}"
+attacks = Array[Dictionary]([{
+"bells": [0.5, 1.1, 1.7],
+"cd": 4.0,
+"cue": "weave",
+"dmg": 0,
+"haste": 6.0,
+"id": "urge",
+"max": 20.0,
+"min": 0.0,
+"name": "재촉",
+"open": 1.2,
+"rad": 9.0,
+"shape": "chant",
+"w": 2.0,
+"wind": 1.8
+}, {
+"cd": 1.8,
+"cue": "thrust",
+"dmg": 6,
+"id": "quill",
+"len": 14.0,
+"max": 13.0,
+"min": 0.0,
+"name": "깃펜 던지기",
+"open": 0.4,
+"rest": 0.5,
+"shape": "bolt",
+"w": 1.0,
+"wid": 0.35,
+"wind": 1.0
+}])

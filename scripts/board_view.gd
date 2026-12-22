@@ -22,6 +22,7 @@ var hero_act := ""                         # 전투 밖의 몸짓: look salute v
 var act_t := 0.0
 var last_pose := {}
 var last_off := {}
+var spin := 0.0                            # 칼바람: 한 바퀴 도는 몸 (1 에서 0 으로)
 var strike_t := 0.0
 var struck := {}                           # 적 번호 -> {cue, t}
 var roll_a := 0.0
@@ -193,6 +194,7 @@ func _hero_pose(delta: float) -> void:
 	hero.walk = clampf(f.moving.length() / 3.0, 0.0, 1.2)
 	hero.hurt_a = clampf(1.0 - f.hp / (f.max_hp * 0.5), 0.0, 1.0)
 	strike_t = maxf(0.0, strike_t - delta)
+	spin = maxf(0.0, spin - delta * 3.2)
 	var want := {}
 	var off := {}
 	var sp := 14.0
@@ -221,6 +223,7 @@ func _hero_pose(delta: float) -> void:
 	last_pose = want
 	last_off = off
 	hero.inner.rotation.x = roll_a
+	hero.inner.rotation.y = -TAU * smoothstep(0.0, 1.0, spin)
 	if roll_a > 0.0:
 		hero.inner.position.y = 0.25 * sin(roll_a * 0.5) + 0.8 * (1.0 - cos(roll_a)) * 0.5
 		hero.inner.position.z = -0.8 * sin(roll_a)
@@ -624,6 +627,28 @@ func _event(e: Dictionary) -> void:
 			sfx.play("clang")
 			shake = maxf(shake, 0.25)
 			burst(fight.pos + fight.face * 0.6, 1.1, Color(1, 0.7, 0.3), 8, true)
+		"swat":
+			sfx.play("swing", 4.0, 0.8)
+		"swatted":                             # 왼팔 패링이 들어갔다
+			sfx.play("parry", 5.0, 0.86)
+			sfx.play("clang", 0.0, 0.7)
+			shake = maxf(shake, 0.7)
+			burst(fight.pos + fight.face * 0.8 + fight.face.orthogonal() * 0.25, 1.35, Color(1, 0.62, 0.22), 44, true, 0.24)
+			if not e["broke"]:
+				text(fight.pos + fight.face * 1.4, "패링", Color(1, 0.92, 0.55), 1.5)
+		"broken":
+			sfx.play("boom", 2.0, 0.6)
+			sfx.play_later("toll", 0.1, 0.0, 0.7)
+			shake = maxf(shake, 0.9)
+			ring(e["pos"], 2.4, Color(1, 0.8, 0.35))
+			text(e["pos"], "자세가 무너졌다", Color(1, 0.8, 0.3), 1.8)
+		"riposte":
+			sfx.play("spike", 3.0, 0.65)
+			sfx.play("flesh", 5.0, 0.7)
+			sfx.play_later("boom", 0.05, 0.0, 0.8)
+			shake = maxf(shake, 1.0)
+			burst(e["pos"], 1.2, Color(0.6, 0.02, 0.01), 40)
+			text(e["pos"] + Vector2(-1.3, 0.5), "치명 일격", Color(1, 0.3, 0.15), 1.8)
 		"parry":
 			sfx.play("parry")
 			shake = maxf(shake, 0.2)
@@ -685,6 +710,28 @@ func _event(e: Dictionary) -> void:
 		"ward":
 			sfx.play("clang", -8.0, 1.4)
 			text(fight.pos, "보호막 -%d" % e["n"], Color(0.7, 0.85, 1), 1.0)
+		"whirl":                               # 칼바람: 한 바퀴 휩쓸기
+			sfx.play("swing", 6.0, 0.7)
+			shake = maxf(shake, 0.2)
+			spin = 1.0
+			ring(e["pos"], e["rad"], Color(0.55, 1.0, 0.9))
+			ring(e["pos"], e["rad"] * 0.6, Color(0.8, 1.0, 0.95))
+		"nova":
+			var nc: Color = {"ice": Color(0.6, 0.88, 1.0), "poison": Color(0.45, 0.85, 0.2), "soul": Color(0.55, 0.85, 0.7), "holy": Color(1.0, 0.88, 0.5)}[e["kind"]]
+			sfx.play({"ice": "clang", "poison": "flesh", "soul": "swing", "holy": "holy"}[e["kind"]], -4.0, 1.3 if e["kind"] == "ice" else 0.7)
+			ring(e["pos"], e["rad"], nc)
+			burst(e["pos"], 0.8, nc, 22, true)
+		"chant":
+			sfx.play("toll", 0.0, 1.2 if e["heal"] else 0.8)
+			ring(e["pos"], minf(e["rad"], 6.0), Color(1, 0.8, 0.35) if e["heal"] else Color(1, 0.25, 0.15))
+		"mended":
+			text(e["pos"], "+%d" % e["n"], Color(1, 0.75, 0.45), 1.0)
+			burst(e["pos"], 1.0, Color(1, 0.8, 0.35), 8, true)
+		"hasted":
+			text(e["pos"], "재촉", Color(1, 0.4, 0.25), 1.0)
+		"guarded":
+			sfx.play("clang", -7.0, 0.8)
+			burst(e["pos"], 1.0, Color(0.4, 0.25, 0.12), 5)
 		"wave":
 			ring(fight.pos, 3.5, Color(0.75, 0.8, 0.9))
 		"revive":
@@ -770,7 +817,7 @@ func _event(e: Dictionary) -> void:
 				if big:
 					shake = maxf(shake, 0.3)
 		"open":
-			if g and fp:
+			if g and fp and fight.riposte == null:
 				text(fight.units.filter(func(u): return u.id == e["u"])[0].pos, "빈틈", Color(1, 0.9, 0.5), 1.4)
 		"half":
 			sfx.say("growl", 0.0, 0.8, true)
@@ -788,10 +835,10 @@ func _flash(id: int) -> void:
 		figs[id].hit_flash()
 
 
-func burst(p: Vector2, h: float, c: Color, n: int, spark := false) -> void:
+func burst(p: Vector2, h: float, c: Color, n: int, spark := false, size := 1.0) -> void:
 	var e := CPUParticles3D.new()
 	var q := BoxMesh.new()
-	q.size = Vector3.ONE * 0.09 * U
+	q.size = Vector3.ONE * 0.09 * U * size
 	var m := Stage.mat(c, 0.8, 0.0, 4.0 if spark else 0.25)
 	q.material = m
 	e.mesh = q

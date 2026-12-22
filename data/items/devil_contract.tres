@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_x5m5m"]
+
+[resource]
+script = ExtResource("1_x5m5m")
+id = "devil_contract"
+name = "피로 쓴 계약서"
+rarity = "영웅"
+price = 24
+desc = "직접 공격 피해가 35% 늘어난다. 체력이 절반 이하인 동안 25% 더 늘지만, 최대 체력이 6 줄어든다."
+traits = Array[String](["curse", "clock"])
+mods = {
+"dmg": 0.35,
+"low_dmg": 0.25,
+"max_hp": -6
+}

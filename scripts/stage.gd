@@ -296,6 +296,10 @@ func _board() -> void:
 	for q in [Vector3(-0.53, 0, -0.60), Vector3(0.53, 0, -0.60), Vector3(-0.53, 0, 0.35), Vector3(0.53, 0, 0.35)]:
 		k += 1
 		corner.append(_candle(Vector3(q.x, FLOOR, q.z), Color(1, 0.66, 0.32), 0.052 - 0.006 * k, true, k))
+	# 가호의 초 셋: 고를 때마다 하나씩 켜진다
+	for i in RunState.BOON_MAX:
+		boon_nodes.append(_candle(Vector3(-0.3 + 0.1 * i, FLOOR, BOON_Z), Color.WHITE, 0.045, true, i + 3))
+		_snuff(boon_nodes[i])
 	# 조각 병: 오른쪽 앞 컵 구멍에
 	var glass := mat(Color(0.6, 0.8, 0.85, 0.13), 0.05)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -359,7 +363,7 @@ func _candle(p: Vector3, c: Color, h: float, light: bool, sd := 1) -> Dictionary
 		o.light_energy = 0.55
 		o.omni_range = 0.75
 		root.add_child(o)
-	return {"root": root, "flame": f, "light": o, "e": 0.55, "s": sd * 1.7}
+	return {"root": root, "wax": wax, "flame": f, "h": h, "light": o, "e": 0.55, "s": sd * 1.7}
 
 
 func light_figures(k: float) -> void:
@@ -392,13 +396,35 @@ func show_run(rs: RunState) -> void:
 	for i in shard_nodes.size():
 		shard_nodes[i].visible = i < rs.shards
 	if boon_shown != rs.boons:
+		var had := boon_shown
 		boon_shown = rs.boons.duplicate()
-		for b in boon_nodes:
-			b["root"].queue_free()
-		boon_nodes = []
-		for i in rs.boons.size():
-			var c: Color = DB.boons[rs.boons[i]].color
-			boon_nodes.append(_candle(Vector3(-0.3 + 0.1 * i, FLOOR, BOON_Z), c, 0.045, true, i + 3))
+		for i in boon_nodes.size():
+			if i < rs.boons.size():
+				_light_boon(boon_nodes[i], DB.boons[rs.boons[i]].color, i >= had.size())
+			else:
+				_snuff(boon_nodes[i])
+
+
+# 가호의 초: 고르기 전에는 꺼져 있고, 고르면 그 가호와 같은 색으로 켜진다
+func _light_boon(b: Dictionary, c: Color, fresh: bool) -> void:
+	var hot := Color.from_hsv(c.h, minf(c.s * 1.25, 1.0), 1.0)      # 색조는 그대로 두고 불처럼 밝게
+	b["flame"].visible = true
+	b["flame"].material_override.albedo_color = hot
+	b["flame"].material_override.emission = hot
+	b["flame"].material_override.emission_energy_multiplier = 0.9          # 더 밝으면 하얗게 날아가 색을 알아볼 수 없다
+	b["big"] = 1.7
+	b["light"].visible = true
+	b["light"].light_color = hot
+	b["wax"].emission = hot
+	b["wax"].emission_energy_multiplier = 0.3
+	if fresh:
+		b["e"] = 3.0                           # 켜지는 순간 크게 타오른다
+
+
+func _snuff(b: Dictionary) -> void:
+	b["flame"].visible = false
+	b["light"].visible = false
+	b["wax"].emission_energy_multiplier = 0.0
 
 
 func item_node(id: String) -> Node3D:
@@ -419,7 +445,7 @@ func item_node(id: String) -> Node3D:
 
 func boon_flare(id: String) -> void:           # 가호가 발동한 초가 크게 탄다
 	var i := boon_shown.find(id)
-	if i >= 0:
+	if i >= 0 and i < boon_nodes.size():
 		boon_nodes[i]["e"] = 2.5
 
 
@@ -471,7 +497,9 @@ func _process(delta: float) -> void:
 		board_mat.set_shader_parameter("sigil", 1.0 if arena_act == 3 else 0.0)
 	for c in corner + boon_nodes:
 		var fl: float = 0.85 + 0.12 * sin(t * 13.0 + c["s"]) + 0.07 * sin(t * 29.0 + c["s"] * 2.0)
-		c["flame"].scale = Vector3(0.008, 0.024 * fl * (1.0 + 0.5 * (c["e"] - 0.55)), 0.008)
+		var big: float = c.get("big", 1.0)
+		c["flame"].scale = Vector3(0.008, 0.024 * fl * (1.0 + 0.5 * (c["e"] - 0.55)), 0.008) * big
+		c["flame"].position.y = c["h"] + 0.012 * big
 		c["e"] = move_toward(c["e"], 0.55, delta * 2.0)
 		if c["light"]:
 			c["light"].light_energy = c["e"] * fl

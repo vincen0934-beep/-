@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_def.gd" id="1_x16rm"]
+
+[resource]
+script = ExtResource("1_x16rm")
+id = "plank_guard"
+name = "문짝 든 시종"
+model = "plank_guard"
+size = 1.05
+max_hp = 34
+speed = 1.7
+radius = 0.5
+special = "shield"
+behavior = "떼어 낸 문 뒤에 숨어 다가온다. 직접 공격은 절반만 통한다. 헛치거나 막혀 비틀거릴 때, 또는 기절했을 때 온전히 맞는다."
+danger = "못 몽둥이: 1.1초 뒤 부채꼴로 피해 {club}"
+attacks = Array[Dictionary]([{
+"ang": 60.0,
+"cd": 1.2,
+"cue": "sweep",
+"dmg": 7,
+"id": "club",
+"max": 1.8,
+"min": 0.0,
+"name": "못 몽둥이",
+"open": 1.8,
+"rad": 2.3,
+"rest": 0.7,
+"shape": "arc",
+"w": 1.0,
+"wind": 1.1
+}])

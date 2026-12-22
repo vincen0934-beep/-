@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_llt3k"]
+
+[resource]
+script = ExtResource("1_llt3k")
+id = "spiked_flail"
+name = "가시 도리깨"
+desc = "방어력이 1 늘어난다. 광역: 때릴 때 앞에 있는 다른 적도 10%의 피해로 함께 벤다."
+traits = Array[String](["gale", "wall"])
+mods = {
+"armor": 1,
+"cleave": 0.1
+}

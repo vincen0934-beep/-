@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_r8nun"]
+
+[resource]
+script = ExtResource("1_r8nun")
+id = "grave_shovel"
+name = "무덤 파는 삽"
+desc = "공격력이 2 늘지만 공격 간격이 5% 길어진다. 광역: 앞에 있는 다른 적도 10%의 피해로 함께 벤다."
+traits = Array[String](["gale", "grave"])
+mods = {
+"atk": 2,
+"cleave": 0.1,
+"interval": 0.05
+}

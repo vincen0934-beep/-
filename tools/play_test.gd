@@ -474,6 +474,12 @@ func boss_once(lim := 60 * 240) -> bool:
 	await frames(8)
 	ok(m.fight.blocking, "오른쪽 버튼을 누르면 방패를 든다")
 	mouse(MOUSE_BUTTON_RIGHT, false)
+	await frames(4)
+	key(KEY_F, true)
+	await frames(6)
+	ok(m.fight.swat >= 0.0 and not m.fight.blocking, "F 를 누르면 왼팔로 패링한다", m.fight.swat)
+	key(KEY_F, false)
+	await frames(50)
 	await tap(KEY_SPACE)
 	await until(func(): return m.mode == "boss", "보스 등장", 300)
 	var f: Fight = m.fight
@@ -673,7 +679,7 @@ func hover(what: String) -> void:
 
 func menu() -> void:
 	ok(picked() == "게임 시작", "게임 시작이 골라져 있다", picked())
-	ok(buttons().map(label) == ["게임 시작", "새게임", "도감", "설정", "제작진", "게임 종료"], "선택지가 순서대로 있다", buttons().map(label))
+	ok(buttons().map(label) == ["게임 시작", "새게임", "설정", "제작진", "게임 종료"], "선택지가 순서대로 있다", buttons().map(label))
 	await tap(KEY_DOWN)
 	ok(picked() == "새게임", "아래 키로 새게임을 고른다", picked())
 	await hover("제작진")
@@ -684,9 +690,6 @@ func menu() -> void:
 	ok(picked() in ["", "닫기"], "창이 열려 있으면 뒤의 글자는 골라지지 않는다", picked())
 	await tap(KEY_ESCAPE)
 	ok(not m.hud.modal.visible and picked() == "제작진", "Esc 로 닫으면 골랐던 글자로 돌아온다", picked())
-	await click("도감")
-	ok(m.hud.modal.visible, "도감이 열린다")
-	await click("닫기")
 	# 처음 켠 상태: 게임 시작이 도입부터 시작한다
 	await hover("게임 시작")
 	await tap(KEY_ENTER)
@@ -922,8 +925,9 @@ func layout() -> void:
 			m.meta["enemies"][k] = true
 		for k in DB.items:
 			m.meta["items"][k] = true
-		m.hud.show_codex()
-		out += await check("도감")
+		for i in m.hud.CODEX.size():
+			m.hud.show_codex(i)
+			out += await check("도감 " + m.hud.CODEX[i])
 		m.hud.close_modal()
 		m.run = RunState.new()
 		m.run.start(1, "가나다라마바사아")

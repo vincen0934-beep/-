@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_vj8q1"]
+
+[resource]
+script = ExtResource("1_vj8q1")
+id = "duke_sword"
+name = "피의 대공의 검"
+rarity = "영웅"
+price = 24
+desc = "타격할 때마다 출혈을 2 쌓고, 출혈이 터지는 피해가 30% 늘어난다."
+traits = Array[String](["blood", "reaper"])
+mods = {
+"bleed_hit": 2,
+"burst": 0.3
+}

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1_uyj13"]
+
+[resource]
+script = ExtResource("1_uyj13")
+id = "feather_fan"
+name = "까마귀 부채"
+desc = "광역: 때릴 때 앞에 있는 다른 적도 15%의 피해로 함께 벤다. 이동 속도가 6% 늘어난다."
+traits = Array[String](["gale", "shade"])
+mods = {
+"cleave": 0.15,
+"speed": 0.06
+}
