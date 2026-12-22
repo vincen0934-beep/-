@@ -1,6 +1,6 @@
 extends SceneTree
 ## 실제 게임 화면을 띄우고 진짜 키, 마우스 입력과 버튼 클릭으로 진행해 본다 (화면 밖 창).
-## godot --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 60 --disable-vsync -s res://tools/play_test.gd -- <intro|skip|chair|act1|act2|act3|retry|save|layout|ending>
+## godot --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 60 --disable-vsync -s res://tools/play_test.gd -- <intro|skip|chair|act1|act2|act3|retry|save|layout|ending|leave>
 ## 보스전은 사람이 아니라 봇이 키보드와 마우스 입력을 넣는다. 저장은 시험용 파일에만 한다.
 
 var m
@@ -50,6 +50,7 @@ func go() -> void:
 		"save": await save()
 		"layout": await layout()
 		"ending", "ending2", "ending3", "ending4": await ending()
+		"leave": await leave()
 	print("%s: %d개 중 실패 %d개" % [tag, n, bad])
 	wipe()
 	quit(1 if bad else 0)
@@ -655,6 +656,68 @@ func ending() -> void:
 		ok(m.run.phase == "prep" and soldiers() == 1, "결말 뒤에 새 판을 시작할 수 있다")
 		m.act("title")
 		await frames(10)
+
+
+# 연출 도중에 처음 화면으로 나가거나 건너뛰어도 화면, 문, 시점이 제자리로 돌아온다
+func to_title_now() -> void:
+	await tap(KEY_ESCAPE)
+	await click("저장하고 처음 화면으로")
+
+
+func leave() -> void:
+	# 가: 결말에서 걸어 나가는 도중. 바로 이어하기와 한참 뒤에 이어하기
+	for how in ["손에 올려", "혼자"]:
+		for rest in [5, 400]:
+			await start_at(1, 5)
+			m.run.act = 3
+			m.run.stage = 5
+			m.run.phase = "ending"
+			m.save_run()
+			m._ending()
+			await until(func(): return m.mode == "choice", "선택", 1200)
+			await frames(10)
+			await click(how)
+			await frames(150)
+			await to_title_now()
+			await frames(rest)
+			if rest > 100:
+				ok(m.hud.fade.color.a < 0.05, "결말 도중에 나가도 처음 화면이 검게 남지 않는다", m.hud.fade.color.a)
+			await click("이어하기")
+			await until(func(): return m.mode == "choice", "이어하기 뒤 선택", 1200)
+			ok(m.hud.fade.color.a < 0.05 and m.board.hero.visible and m.board.hero.get_parent() == m.board, "이어하면 선택 화면과 병사가 보인다 (%s)" % how, [m.hud.fade.color.a, m.board.hero.visible])
+	# 나: 결말의 문이 열리는 도중
+	m.act("title")
+	await frames(10)
+	await click("이어하기")
+	await until(func(): return m.stage.door.rotation.y > 0.1, "문이 열림", 1200)
+	await to_title_now()
+	await frames(200)
+	ok(m.stage.door.rotation.y == 0.0, "문이 열리는 도중에 나가도 문이 닫혀 있다", m.stage.door.rotation.y)
+	# 다: 병사를 던지는 순간
+	m.new_run(false)
+	await until(func(): return m.board.hero_act == "tossed", "던짐", 1500)
+	await frames(10)
+	await to_title_now()
+	await frames(2)
+	var c: Vector3 = m.stage.cam.position
+	await frames(240)
+	ok(m.stage.cam.position.distance_to(c) < 0.01, "병사를 던지는 순간 나가도 처음 화면의 시점이 그대로다", [c, m.stage.cam.position])
+	# 라: 문을 미는 도중 건너뛰기
+	m.act("new_intro")
+	await until(func(): return m.mode == "walk", "걷기", 1500)
+	m.stage.open_door(1.8)
+	await frames(40)
+	await tap(KEY_ESCAPE)
+	await click("연출 건너뛰기")
+	await frames(150)
+	ok(m.stage.door.rotation.y == 0.0, "문이 열리는 도중에 건너뛰어도 문이 닫혀 있다", m.stage.door.rotation.y)
+	# 마: 앉는 동안 문이 닫힌 뒤, 다음 도입
+	m.act("title")
+	await frames(10)
+	m.door_jolt = 1.0
+	m.act("new_intro")
+	await until(func(): return m.mode == "walk", "걷기", 1500)
+	ok(m.door_jolt == 0.0, "앞 판의 문 흔들림이 다음 도입에 남지 않는다", m.door_jolt)
 
 
 # ================================================================ 글자 잘림

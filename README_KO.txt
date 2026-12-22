@@ -41,7 +41,7 @@
 시험 (창은 화면 밖에 뜨고 소리는 나지 않는다. 저장 파일은 건드리지 않는다)
   규칙      C:\Godot\godot.exe --headless --path . -s res://tools/rules_test.gd
   실제 입력 C:\Godot\godot.exe --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 60 --disable-vsync -s res://tools/play_test.gd -- act1
-            (act1 자리에 intro skip act1 act2 act3 retry save layout ending)
+            (act1 자리에 intro skip act1 act2 act3 retry save layout ending leave)
   악마 손   C:\Godot\godot.exe --headless --path . --fixed-fps 60 -s res://tools/hand_test.gd
   수치      C:\Godot\godot.exe --headless --path . -s res://tools/balance_sim.gd -- 40 guard
   화면      tools/shots.gd 첫머리 참고
