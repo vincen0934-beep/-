@@ -55,9 +55,10 @@
   models/room2.glb    game_room_two.blend 에서 (tools/export_room.py)
   models/vespers.glb  Vespers_II_ReRig.blend 에서 (tools/blender_export.py, 압축된 새 형식이라 Blender 5.3 으로 연다). 손동작은 scripts/devil.gd 의 _pose, HOLDS, _fingers
   models/player.glb   Human_Tripo.blend 에서 (tools/export_player.py). 걸음은 Walker_White.blend 의 것을 models/player_walk.json 으로 옮겨 쓴다. 자세는 scripts/player.gd
-  models/hands.glb (기어다니는 손), items.glb 의 유리 심장    horror_props.blend 에서
+  models/items.glb 의 유리 심장    horror_props.blend 에서
+  기어다니는 손       vespers.glb 의 오른손을 게임이 잘라 쓴다. 손가락을 굽힌 모양은 scripts/crawl_hand.gd 의 CURL
   models/items/       새 장비. 뒤에 넣은 33개는 tools/make_item_models.gd 로 만들고 make_item_icons.gd 로 그림을 찍었다
-  models/light/       괴물의 털과 내 몸을 가볍게 줄인 것. 없어도 게임은 되지만 느리다. vespers.glb, player.glb 를 바꾸면 다시 만든다
+  models/light/       괴물의 털, 내 몸, 기어다니는 손을 가볍게 줄인 것. 없어도 게임은 되지만 느리다. vespers.glb, player.glb 를 바꾸면 다시 만든다
       C:\Godot\godot.exe --headless --path . -s res://tools/make_light_models.gd
   models/figures/     병사와 적. tools/make_figures.py 로 만들었다
 
