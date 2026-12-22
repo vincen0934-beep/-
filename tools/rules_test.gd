@@ -902,11 +902,12 @@ func _swats(p: RunState) -> void:
 		g.step(hold)
 	g.hurt(5, u, "시험", u.pos, false, true)
 	ok(g.riposte == u and u.state == "open" and u.st > 3.0 and u.posture == 0, "패링 두 번이면 보스의 자세가 무너진다", [u.state, u.st])
-	g.crit = 0.0
+	g.crit = 9.0                               # 치명타가 겹치지 않는다
 	g.stun_ready = false
 	var b := u.hp
 	g._strike()
 	var big := b - u.hp
 	b = u.hp
+	g.crit = -9.0
 	g._strike()
-	ok(g.stats["riposte"] == 1 and big >= (b - u.hp) * 2 and g.riposte == null, "무너진 보스에게 넣는 첫 공격만 치명 일격이다", [big, b - u.hp])
+	ok(g.stats["riposte"] == 1 and big == (b - u.hp) * 3 and g.riposte == null, "무너진 보스에게 넣는 첫 공격만 치명 일격이다", [big, b - u.hp])

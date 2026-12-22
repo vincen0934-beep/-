@@ -640,7 +640,9 @@ func _strike() -> void:
 	var stun_hit := stun_ready and counter_t > 0.0 and not u.def.fixed
 	stun_ready = false
 	var cr := rng.randf() < crit + (STUN_CRIT if u.stun > 0.0 or stun_hit else 0.0) + (float(x["open_crit"]) if u.state == "open" else 0.0) + (float(has["king"]["crit"]) if king else 0.0)
-	if silence:
+	if fatal:                                  # 치명 일격은 늘 같은 배수다. 치명타까지 곱해지면 한 방에 보스가 너무 많이 닳는다
+		cr = false
+	elif silence:
 		silence = false
 		cr = true
 	if cr:
