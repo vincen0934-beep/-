@@ -13,6 +13,15 @@
   보스전    WASD 이동, 마우스 시점, 왼쪽 클릭 공격, 오른쪽 클릭 방어, Space 회피
   Esc       멈춤, 설정, 연출 건너뛰기
 
+주고받기 (깃허브, Windows)
+  받기      깃허브_받기.bat 을 더블클릭. 친구의 수정이 내 폴더에 합쳐진다. 작업 시작 전에 한다
+  올리기    깃허브_올리기.bat 을 더블클릭하고 무엇을 바꿨는지 적는다. 열리는 화면에서 Create pull request,
+            둘이 확인한 뒤 Merge 를 누르면 main 에 들어간다
+  처음 한 번  Git 이 없으면 설치되고, 깃허브 아이디와 로그인을 묻는다
+  제목      "어디: 무엇을 한다" 한 줄, 자세한 내용은 "- " 로 한 줄씩
+  큰 파일   .blend 원본과 50MB 넘는 파일은 메일로 보낸다 (올리기가 알아서 막는다)
+  하는 일은 tools/git_share.ps1 에 있다. 기록은 %LOCALAPPDATA%\weakest_soul_git 에 둔다
+
 자주 고치는 곳
   장비, 적, 가호, 전투 구성   tools/make_data.gd 를 고치고 아래를 실행 (또는 data/ 의 .tres 를 편집기에서)
       C:\Godot\godot.exe --headless --path . -s res://tools/make_data.gd
