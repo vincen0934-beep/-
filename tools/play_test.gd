@@ -172,7 +172,7 @@ func to_first_table() -> void:
 
 
 # ================================================================ 도입
-# 눈을 뜬 뒤 일어나기 전에 왼쪽과 오른쪽을 둘러본다. 한 바퀴 돌거나 시야가 기울지 않는다
+# 눈을 뜬 뒤 문을 등지고 앉아 왼쪽 벽과 오른쪽 벽을 본다. 문 쪽을 보거나 시야가 기울지 않는다
 func look_around() -> void:
 	var right := 0.0
 	var left := 0.0
@@ -180,25 +180,34 @@ func look_around() -> void:
 	var back := -1.0
 	var tilt := 0.0
 	var p0: Vector3 = m.stage.cam.position
-	for i in 1200:
-		if m.stage.me.visible or m.mode == "walk":           # 몸이 보이면 일어나기 시작한 것
+	var sat := false
+	for i in 1500:
+		sat = sat or m.stage.cam.position.y > 0.795
+		if sat and m.stage.cam.position.y < 0.79:            # 앉은 눈높이에서 내려가면 바닥을 짚고 일어나기 시작한 것
 			break
 		if m.hud.fade.color.a < 0.05:
 			if right == 0.0 and left == 0.0:
 				p0 = m.stage.cam.position
-			var x: float = -m.stage.cam.basis.z.x
+			var x: float = m.stage.cam.basis.z.x      # 문을 등졌으니 오른쪽이 -X
 			right = maxf(right, x)
 			left = minf(left, x)
 			moved = maxf(moved, m.stage.cam.position.distance_to(p0))
-			back = maxf(back, m.stage.cam.basis.z.z * -1.0)
+			back = maxf(back, m.stage.cam.basis.z.z)
 			tilt = maxf(tilt, absf(m.stage.cam.basis.x.y))
 		await process_frame
-	ok(right > 0.7 and left < -0.7 and moved < 0.3, "일어나기 전에 왼쪽과 오른쪽을 둘러본다", [right, left, moved])
-	ok(back < 0.1 and tilt < 0.05, "뒤까지 돌아보거나 시야가 기울지 않는다", [back, tilt])
+	ok(right > 0.7 and left < -0.7 and moved > 0.5, "일어나기 전에 앉아서 왼쪽 벽과 오른쪽 벽을 본다", [right, left, moved])
+	ok(back < 0.1 and tilt < 0.05, "그동안 문 쪽을 보거나 시야가 기울지 않는다", [back, tilt])
 
 
 func walk_in() -> void:
-	await until(func(): return m.mode == "walk", "걷기 시작", 1200)
+	await until(func(): return m.mode == "walk", "걷기 시작", 1500)
+	ok(absf(wrapf(m.yaw - PI, -PI, PI)) < 0.01 and m.hud.hint == "", "일어나면 문을 등지고 있다", [m.yaw, m.hud.hint])
+	for i in 120:                               # 직접 뒤돌아야 문이 나온다
+		if absf(m.yaw) < 0.01:
+			break
+		turn(clampf(-m.yaw, -0.08, 0.08))
+		await frames(2)
+	ok(absf(m.yaw) < 0.01, "마우스로 뒤돌아 문을 본다", m.yaw)
 	var z0: float = m.walker.position.z
 	key(KEY_W, true)
 	await frames(260)
@@ -320,7 +329,7 @@ func skip() -> void:
 	m.act("title")
 	await frames(10)
 	await click("도입부터 다시 보기")
-	await until(func(): return m.mode == "walk", "걷기", 1200)
+	await until(func(): return m.mode == "walk", "걷기", 1500)
 	await tap(KEY_ESCAPE)
 	await click("연출 건너뛰기")
 	await frames(20)
