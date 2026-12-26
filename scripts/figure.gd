@@ -99,6 +99,10 @@ static func tuned(src: Material) -> Material:
 	if src == null:
 		return null
 	var key := src.resource_name
+	if key.begins_with("Art_"):                # 무늬를 구워 넣은 장비 (tools/item_art): 그대로 쓰되 어두운 방에서 살짝 떠 보이게만
+		if not mats.has(key):
+			mats[key] = _art(src)
+		return mats[key]
 	if key == "" or not mats.has(key):
 		var m: StandardMaterial3D = src.duplicate()
 		m.vertex_color_use_as_albedo = true
@@ -117,6 +121,18 @@ static func tuned(src: Material) -> Material:
 			return m
 		mats[key] = m
 	return mats[key]
+
+
+static func _art(src: StandardMaterial3D) -> StandardMaterial3D:
+	var m: StandardMaterial3D = src.duplicate()
+	if m.emission_enabled:                     # 불꽃, 번개
+		m.emission_energy_multiplier = 1.4
+	elif m.albedo_texture:
+		m.emission_enabled = true
+		m.emission_texture = m.albedo_texture
+		m.emission = Color.WHITE
+		m.emission_energy_multiplier = 0.06
+	return m
 
 
 func hit_flash(c := Color(1, 0.8, 0.6)) -> void:

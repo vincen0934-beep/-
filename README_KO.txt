@@ -61,7 +61,9 @@
   models/player.glb   Human_Tripo.blend 에서 (tools/export_player.py). 걸음은 Walker_White.blend 의 것을 models/player_walk.json 으로 옮겨 쓴다. 자세는 scripts/player.gd
   models/items.glb 의 유리 심장    horror_props.blend 에서
   기어다니는 손       vespers.glb 의 오른손을 게임이 잘라 쓴다. 손가락을 굽힌 모양은 scripts/crawl_hand.gd 의 CURL
-  models/items/       새 장비. 뒤에 넣은 33개는 tools/make_item_models.gd 로 만들고 make_item_icons.gd 로 그림을 찍었다
+  models/items/       장비 85개. 모형과 그림(images/items/)을 tools/item_art 에서 함께 만든다. 모양은 items.py, 재질과 도구는 kit.py
+      python 3.11 에 pip install bpy==4.5.18 을 한 뒤   python tools/item_art/make.py [이름 ...]   (이름을 안 적으면 전부)
+      예전 도구인 tools/make_item_models.gd, make_item_icons.gd 를 돌리면 옛 모습으로 덮어쓰니 쓰지 않는다
   models/light/       괴물의 털, 내 몸, 기어다니는 손을 가볍게 줄인 것. 없어도 게임은 되지만 느리다. vespers.glb, player.glb 를 바꾸면 다시 만든다
       C:\Godot\godot.exe --headless --path . -s res://tools/make_light_models.gd
   models/figures/     병사와 적. tools/make_figures.py 로 만들었다

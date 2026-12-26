@@ -1,7 +1,7 @@
 extends SceneTree
 ## 화면을 한 장씩 찍어 본다 (화면 밖 창, 소리 끔).
 ## godot --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 30 -s res://tools/shots.gd -- <출력폴더> <장면...> [폭x높이]
-## 장면: title intro door table synergy fight1 fight2 tutorial loot shop pact boon fp boss1 boss2 boss3 cue1 cue2 cue3 (보스의 공격마다 준비, 번쩍임, 타격) result eaten (악마에게 잡아먹히는 장면) ending codex credits settings full
+## 장면: title intro door table items (장비의 모습) synergy fight1 fight2 tutorial loot shop pact boon fp boss1 boss2 boss3 cue1 cue2 cue3 (보스의 공격마다 준비, 번쩍임, 타격) result eaten (악마에게 잡아먹히는 장면) ending codex credits settings full
 
 var m
 var out := ""
@@ -269,6 +269,35 @@ func run(names: Array) -> void:
 							m.fight.step(m.ai.think())
 						await frames(6)
 						await shot("crowd_%d_%d_%d" % [q[0], q[1], i])
+			"items":                             # 장비의 모습: 도감 전부, 진열대, 탁자의 칸을 가까이서 (모두 볼 때까지 여덟 개씩)
+				fresh(2, 4, "shop")
+				var ids: Array = DB.items.keys()
+				m.run.shards = 60
+				m.run.shop = [{"id": "duke_sword", "sold": false}, {"id": "glass_heart", "sold": false}, {"id": "shade_cloak", "sold": false}, {"id": "whetstone", "sold": true}]
+				for i in ceili(ids.size() / 8.0):
+					for k in 8:
+						m.run.equip[k] = ids[i * 8 + k] if i * 8 + k < ids.size() else ""
+					m.run.store = ["king_weight", "snow_globe", "ember_coal", ""]
+					m.to_table()
+					m._reveal()
+					await frames(12)
+					if i == 0:
+						await shot("items_shop")
+						for id in ids:
+							m.meta["items"][id] = true
+						m.hud.show_codex()
+						await frames(6)
+						await shot("items_codex")
+						m.hud.close_modal()
+					m.hud.visible = false
+					m.set_process(false)
+					m.stage.cam.position = m.stage.slot_pos(3) + Vector3(0.0675, 0.26, 0.4)
+					m.stage.cam.look_at(m.stage.slot_pos(3) + Vector3(0.0675, 0.02, 0))
+					m.stage.cam.fov = 88.0
+					await frames(2)
+					await shot("items_slot_%d" % i)
+					m.hud.visible = true
+					m.set_process(true)
 			"table":
 				fresh()
 				await frames(50)
