@@ -131,9 +131,21 @@ var hold_tip := false                       # 손목이 아니라 검지 손톱 
 var hold_l = null                           # 3막 보스: 왼손이 짚을 자리. 없으면 null
 var tell := ""                              # 말하면서 보이는 몸짓. "none" = 꼼짝 않고 숨긴다, "" = 평소처럼
 var forced_face := {}                       # 연출이 정한 표정 (비어 있으면 평소대로)
-var lunge := 0.0                            # 죽음 연출: 얼굴을 들이미는 정도 0~1
+var lunge := 0.0                            # 3막 보스: 얼굴을 판 위로 들이미는 정도 0~1
 var lunge_to := Vector3.ZERO                # 얼굴이 닿을 곳 (세계 좌표)
 var lunge_from := Vector3.ZERO              # 들이밀기 시작할 때의 얼굴 자리
+var maw: DevilMaw                           # 죽음 연출: 초점 없는 눈, 송곳니, 목구멍
+var eating := false                         # 잡아먹는 중
+var bite_near := 0.0                        # 얼굴이 bite_at 까지 다가온 정도 0~1
+var bite_at := Vector3.ZERO                 # 먹히는 사람의 눈 (세상 자리)
+var bite_pt := Vector3(0, 4.87, 1.25)       # 그 눈이 놓일 머리 안의 자리 (뼈대 좌표). z 가 0.8 보다 작으면 입안이다
+var bite_grab := 0.0                        # 두 손이 얼굴 양옆을 움켜쥐는 정도
+var tilt := 0.0                             # 고개를 옆으로 꺾은 정도
+var fang := 0.0
+var hidden_face := {}                       # 잡아먹는 동안 갈아 끼운 얼굴 조각 -> 원래 재질
+var fur_mat: Material
+var body: MeshInstance3D
+var key: OmniLight3D
 var base_pos := Vector3.ZERO
 var cue_mat: ShaderMaterial                # 3막 보스의 공격 신호: 손 둘레만 빛난다
 var arms: MeshInstance3D
@@ -149,7 +161,7 @@ func setup(game) -> void:
 	add_child(scn)
 	skel = scn.find_children("*", "Skeleton3D", true, false)[0]
 	face = scn.find_child("VesperFace", true, false)
-	var body: MeshInstance3D = scn.find_child("VesperBody", true, false)
+	body = scn.find_child("VesperBody", true, false)
 	body.mesh = Stage.light_mesh("VesperBody", body.mesh)
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # 등불 밖이라 보이는 그림자가 없다
 	var fur := StandardMaterial3D.new()
@@ -196,7 +208,7 @@ func setup(game) -> void:
 		tick[s] = {"k": 1, "t": 9.0, "next": rng.randf_range(1.0, 3.0), "amp": 0.3}
 		tip_at[s] = to_world(_rest_hand(s))
 	# 얼굴이 어둠에 묻히지 않게 괴물에게만 닿는 약한 빛
-	var key := OmniLight3D.new()
+	key = OmniLight3D.new()
 	key.top_level = true
 	key.position = Vector3(-0.5, 1.95, -0.35)
 	key.light_color = Color(1, 0.84, 0.7)
@@ -204,6 +216,8 @@ func setup(game) -> void:
 	key.omni_range = 2.4
 	key.light_cull_mask = 2
 	add_child(key)
+	maw = DevilMaw.new()
+	maw.setup(skel, skel.get_bone_global_rest(idx["head"]))
 	_pick_action()
 
 
@@ -240,6 +254,8 @@ func cue_glow(s: String, amount: float, c: Color, p: Vector3) -> void:
 
 
 func face_glow(amount: float) -> void:     # 3페이지: 불을 뿜기 전에 얼굴이 붉어진다
+	if eating:
+		return
 	if amount <= 0.01:
 		face.material_overlay = null
 		return
@@ -249,7 +265,8 @@ func face_glow(amount: float) -> void:     # 3페이지: 불을 뿜기 전에 �
 
 
 func cue_clear() -> void:
-	face.material_overlay = null
+	if not eating:
+		face.material_overlay = null
 	if cue_mat:
 		arms.material_overlay = null
 		cue_mat = null
@@ -409,21 +426,62 @@ func update(delta: float, look_target: Vector3) -> void:
 	if face_t <= 0.0:
 		_pick_face()                             # 몸은 그대로인데 표정만 바뀌기도 한다
 	_pose(delta, look_target)
-	position = base_pos + (lunge_to - lunge_from) * lunge if lunge > 0.0 else base_pos
+	if not eating:                               # 잡아먹을 때의 자리는 _pose 가 정한다
+		position = base_pos + (lunge_to - lunge_from) * lunge if lunge > 0.0 else base_pos
 	_update_face(delta)
+	if eating:
+		var hd: Basis = now_d[idx["head"]] * Basis.from_scale(Vector3.ONE * HEAD_SCALE)
+		maw.update(delta, shape_val["JawOpen"], fang, Transform3D(hd, now_o[idx["head"]] - hd * rest_o[idx["head"]]).affine_inverse())
+		body.visible = bite_near < 1.0 or bite_pt.z > 0.85      # 입안에서는 털이 목구멍을 뚫고 보이지 않게
 
 
-# 죽음 연출: 입을 찢어지게 벌리고 얼굴을 target 쪽으로 들이민다. lunge 를 0 -> 1 로 올리면 다가온다
-func devour(target: Vector3) -> void:
-	lunge_from = head_world()
-	lunge_to = target
-	forced_face = {"JawOpen": 1.0, "Smile": 0.55, "EyesWide": 1.0, "UpperLip": 1.0, "Snarl": 0.4, "Nostril": 1.0}
+# 뼈대의 쉬는 자세 좌표로 적은 머리의 한 점이 지금 세상 어디에 있는가
+func head_point(p: Vector3) -> Vector3:
+	var h: int = idx["head"]
+	return skel.global_transform * (now_o[h] + now_d[h] * ((p - rest_o[h]) * HEAD_SCALE))
+
+
+# 죽음 연출의 시작: 눈의 초점이 사라지고 입안이 열린다. 다가오기, 턱, 송곳니는 main.gd 의 _devour 가 움직인다
+func devour(eye: Vector3) -> void:
+	eating = true
+	bite_at = eye
+	bite_near = 0.0
+	bite_pt = Vector3(0, 4.87, 1.25)
+	bite_grab = 0.0
+	tilt = 0.0
+	fang = 0.0
+	forced_face = {"EyesWide": 0.4}
+	maw.visible = true
+	for s in face.mesh.get_surface_count():
+		var src := face.mesh.surface_get_material(s)
+		if src and maw.skins.has(src.resource_name):
+			hidden_face[s] = face.get_surface_override_material(s)
+			face.set_surface_override_material(s, maw.skins[src.resource_name])
+	face.material_overlay = maw.gore
+	fur_mat = body.get_surface_override_material(0)
+	body.set_surface_override_material(0, maw.fur)
 
 
 func devour_end() -> void:
 	lunge = 0.0
 	forced_face = {}
 	position = base_pos
+	if not eating:
+		return
+	eating = false
+	act_t = act_dur                             # 멈춰 있던 몸짓을 다시 고른다
+	tilt = 0.0
+	bite_near = 0.0
+	bite_grab = 0.0
+	hold_l = null
+	release()
+	maw.visible = false
+	body.visible = true
+	body.set_surface_override_material(0, fur_mat)
+	face.material_overlay = null
+	for s in hidden_face:
+		face.set_surface_override_material(s, hidden_face[s])
+	hidden_face = {}
 
 
 # 0 -> 1 -> 0 으로 부드럽게 들어갔다 나오는 값
@@ -803,6 +861,21 @@ func _pose(delta: float, look_target: Vector3) -> void:
 		tg["L"] = {"pos": from_world(hold_l), "pitch": 1.45, "yaw": 0.0, "roll": 0.0}
 		if hold == null:
 			lean_to += 0.06 + reach * 0.42
+	if eating and bite_grab > 0.0:               # 두 손이 양옆에서 얼굴을 움켜쥐러 온다
+		var gp: Dictionary = HOLDS["rake"]
+		for s in tg:
+			var gx := _sx(s)
+			var from: Vector3 = tg[s]["pos"]
+			tg[s]["pos"] = from.lerp(from_world(bite_at + Vector3(gx * 0.27, -0.10, -0.26)), bite_grab)
+			tg[s]["pitch"] = lerpf(1.45, 0.35, bite_grab)
+			tg[s]["yaw"] = gx * 0.35 * bite_grab
+			tg[s]["roll"] = -0.5 * bite_grab
+			for key2 in ["spread", "oppose", "hook"]:
+				ft[s][key2] = gp[key2]
+			ft[s]["f"] = gp["f"].duplicate()
+			ft[s]["plant"] = 1.0 - bite_grab
+		weight = 0.12
+		ftm = 0.1
 
 	position.z = SEAT.z + reach * 0.42
 	position.y = _damp("y", position.y, SEAT.y - 2.35 * SCALE + rise, 0.12, delta)
@@ -826,6 +899,8 @@ func _pose(delta: float, look_target: Vector3) -> void:
 	for s in ["L", "R"]:
 		local_d["clavicle_" + s] = Basis(Vector3.BACK, _sx(s) * shrug[s])
 	# --- 머리: 플레이어를 보다가 가끔 다른 곳으로. 크게 웃으면 젖히고 화나면 숙여 노려본다
+	if eating:                                  # 다가오기 전의 자리에서 본 방향이라야 가까워져도 고개가 흔들리지 않는다
+		position = base_pos
 	var to := look_target - head_world()
 	var want := Vector2(clamp(atan2(to.x, to.z), -0.6, 0.6) + sin(t * 0.21) * 0.12,
 		clamp(-atan2(to.y, Vector2(to.x, to.z).length()), -0.35, 0.5))
@@ -835,9 +910,11 @@ func _pose(delta: float, look_target: Vector3) -> void:
 	var pitch := look.y + pitch_add - joy_a * 0.1 + anger_a * 0.12
 	if mood == "joy_hi":
 		pitch += sin(t * 3.0) * 0.025
-	global_d["head"] = Basis.from_euler(Vector3(pitch, look.x, roll))
+	global_d["head"] = Basis.from_euler(Vector3(pitch, look.x, roll + tilt))
 	# --- 팔과 손가락
 	_forward()
+	if eating:
+		position = base_pos + (bite_at - head_point(bite_pt)) * bite_near
 	var inv := skel.global_transform.affine_inverse()
 	for s in ["L", "R"]:
 		_solve_arm(s, inv * to_world(Vector3(hands[s]["pos"])))
@@ -1010,12 +1087,12 @@ func _update_face(delta: float) -> void:
 	if not forced_face.is_empty():
 		for s in SHAPES:
 			want[s] = float(forced_face.get(s, 0.0))
-	if face_kind == "joy" and want["JawOpen"] > 0.3:
+	if face_kind == "joy" and want["JawOpen"] > 0.3 and not eating:
 		want["JawOpen"] *= 0.72 + 0.28 * sin(t * 6.0)     # 껄껄 웃는 턱
 	if face_kind == "anger":
 		want["Snarl"] *= 0.9 + 0.1 * sin(t * 9.0)       # 일그러진 채 씰룩
 		want["Nostril"] *= 0.7 + 0.3 * sin(t * 5.0)
-	if g.devil_talk_t > 2.6 and g.devil_talk != "":       # 말하는 입
+	if g.devil_talk_t > 2.6 and g.devil_talk != "" and not eating:       # 말하는 입
 		want["JawOpen"] = max(want["JawOpen"], 0.12 + 0.16 * abs(sin(t * 6.0)) * (0.6 + 0.4 * sin(t * 3.7)))
 	blink_t -= delta
 	if blink_t < 0.0:

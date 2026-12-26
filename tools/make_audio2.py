@@ -115,4 +115,17 @@ save("call", room((A * (1 - k) + E * k) * g, .9, 1.8), .7)
 # 보스가 때리기 직전의 신호: 막을 수 있으면 맑은 쇳소리, 막을 수 없으면 낮고 거슬리는 쇳소리
 save("glint", room(mix(.6, (metal(2350, .5, .13, 51), 0), (metal(3520, .4, .09, 52) * .6, .012), (burst(.05, 3000, 12000, .008, .5), 0)), .3, .5), .7)
 save("glint_red", room(mix(.7, (metal(740, .6, .16, 53), 0), (metal(785, .6, .16, 54) * .8, 0), (metal(1480, .4, .08, 55) * .5, .01), (burst(.1, 1500, 7000, .02, .6), 0)), .3, .5), .8)
+# 악마에게 잡아먹힐 때: 비명 같은 포효, 뼈 으스러지는 소리, 삼키는 소리
+t = T(1.7)
+f0 = np.interp(t, [0, .10, .55, 1.7], [210, 640, 560, 170]) * (1 + .035 * np.sin(2 * np.pi * 27 * t) + .02 * filt(rng.standard_normal(len(t)), None, 60) / .05)
+def saw(f): return 2 * ((np.cumsum(f) / SR) % 1.0) - 1
+src = saw(f0) + .8 * saw(f0 * 1.47) + .7 * saw(f0 * .251) + 1.1 * rng.standard_normal(len(t))
+src *= .65 + .35 * np.sign(np.sin(2 * np.pi * np.cumsum(np.interp(t, [0, 1.7], [74, 38])) / SR))      # 갈라지는 목
+sc = filt(src, 780, 1500, 2) + .8 * filt(src, 2300, 3900, 2) + .7 * filt(src, 90, 320, 2)
+save("shriek", room(np.tanh(sc * 1.6) * np.minimum(1, t / .018) * np.clip((1.68 - t) / .75, 0, 1) ** 1.3, .35, 1.1), .97)
+save("crunch", room(mix(.75, (burst(.3, 45, 260, .06, 1.6), 0), *[(mix(.12, (burst(.1, 500, 5200, rng.uniform(.004, .014), rng.uniform(.5, 1)), 0), (modal(.1, [(rng.uniform(280, 900), .012, 1), (rng.uniform(1200, 2300), .006, .6)], k), 0)), a) for k, a in enumerate(np.sort(rng.uniform(0, .34, 15)))]), .18, .4), .95)
+t = T(1.3)
+g1 = np.sin(2 * np.pi * np.cumsum(np.interp(t, [0, .16, .3, .5, 1.3], [95, 210, 70, 120, 45])) / SR) * (np.exp(-((t - .15) / .07) ** 2) + .8 * np.exp(-((t - .48) / .09) ** 2))
+sl = filt(rng.standard_normal(len(t)), 180, 1300, 2) * (.5 + .5 * np.sin(2 * np.pi * np.interp(t, [0, 1.3], [17, 7]) * t)) ** 3 * np.exp(-((t - .5) / .38) ** 2)
+save("gulp", room(g1 + 1.6 * sl + mix(1.3, (burst(.5, 40, 170, .16, 1.0, .03), .55)), .3, .6), .9)
 print("AUDIO2 OK")

@@ -12,4 +12,5 @@ bgm_title 은 직접 받은 곡이고, 나머지 .ogg 는 cursed_dice 에서 가
          spike 못 / boom 내려찍기 / shoot 석궁 / thread snip 실 / toll 보스의 종 / holy 금 간 성종
          glint 보스가 때리기 직전 (막을 수 있음) / glint_red 막을 수 없음
   탁자   equip 장비 / shard 영혼 조각 / mend 회복 / visor 투구 / ui 버튼
+  죽음   shriek 악마가 달려드는 소리 / crunch 턱이 빠지고 이빨이 닫힘 / gulp 삼킴
   도입   call 부르는 소리 / dust 바닥 짚기 / door 문 / chair 의자 / tumble 병사가 구르는 소리 / crawl 틈에서 기어 나옴
