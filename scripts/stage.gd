@@ -384,12 +384,9 @@ func _board() -> void:
 	add_child(items)
 	for n in items.get_children():
 		item_src[str(n.name)] = n
-	for f in ResourceLoader.list_directory("res://models/items"):     # Sculta 로 만든 새 장비: 파일 하나에 하나
+	for f in ResourceLoader.list_directory("res://models/items"):     # 새 장비: 파일 하나에 하나. 무늬까지 들어 있어 낄 때 읽는다
 		if f.ends_with(".glb"):
-			var one: Node3D = load("res://models/items/" + f).instantiate()
-			one.visible = false
-			add_child(one)
-			item_src[f.get_basename()] = one
+			item_src[f.get_basename()] = "res://models/items/" + f
 
 
 func slot_pos(i: int) -> Vector3:
@@ -453,9 +450,9 @@ func show_run(rs: RunState) -> void:
 			slot_items[i] = null
 		if id != "":
 			var n := item_node(id)
-			n.position = slot_pos(i) + Vector3(0, 0.028, 0)
 			n.scale = Vector3.ONE * 0.075
-			n.rotation = Vector3(-0.35, 0.35, 0)
+			n.rotation = Vector3(-0.2, 0.35, 0)
+			n.position = slot_pos(i) + Vector3(0, 0.028 if n is Sprite3D else _rest(id, n), 0)
 			add_child(n)
 			slot_items[i] = n
 	for i in shard_nodes.size():
@@ -496,16 +493,34 @@ func item_node(id: String) -> Node3D:
 	if not item_src.has(id):                   # 모형을 아직 받지 못한 장비: 그림을 세워 둔다 (모형은 깃허브로 오지 않는다)
 		var sp := Sprite3D.new()
 		sp.texture = load("res://images/items/%s.png" % id)
-		sp.pixel_size = 1.2 / 160.0
+		sp.pixel_size = 1.2 / sp.texture.get_width()
+		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		return sp
-	var n: Node3D = item_src[id].duplicate()
+	if item_src[id] is String:
+		item_src[id] = load(item_src[id])
+	var n: Node3D = item_src[id].instantiate() if item_src[id] is PackedScene else item_src[id].duplicate()
 	for m in ([n] if n is MeshInstance3D else []) + n.find_children("*", "MeshInstance3D", true, false):
 		for i in m.mesh.get_surface_count():
 			m.set_surface_override_material(i, Figure.tuned(m.mesh.surface_get_material(i)))
 	n.position = Vector3.ZERO
 	n.visible = true
 	return n
+
+
+var item_low := {}                             # 장비 이름 -> 칸 바닥에 딱 닿는 높이
+
+
+# 가장 낮은 점이 칸 바닥에 닿게 올릴 높이: 파묻히거나 떠 있지 않게
+func _rest(id: String, n: Node3D) -> float:
+	if not item_low.has(id):
+		var low := 0.0
+		for m in ([n] if n is MeshInstance3D else []) + n.find_children("*", "MeshInstance3D", true, false):
+			var b: Basis = n.basis if m == n else n.basis * m.basis
+			for v in m.mesh.get_faces():
+				low = minf(low, (b * v).y)
+		item_low[id] = -low + 0.001
+	return item_low[id]
 
 
 func boon_flare(id: String) -> void:           # 가호가 발동한 초가 크게 탄다

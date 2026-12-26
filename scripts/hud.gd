@@ -46,6 +46,7 @@ var card := -1                             # 고른 보상/상품
 var hint := ""                             # 화면 아래 안내
 var red := 0.0
 var icons := {}
+var halos := {}                                # 등급 색 -> 그림 뒤에 번지는 빛
 
 
 func setup(main) -> void:
@@ -408,14 +409,45 @@ func _slot(at: Array, id: String) -> Button:
 	for s in ["normal", "hover", "pressed"]:
 		b.add_theme_stylebox_override(s, _box(Color(0.02, 0.015, 0.014, 0.95) if s == "normal" else Color(0.14, 0.09, 0.06), GOLD if on else c, 2 if on or id != "" else 1, 3))
 	if id != "":
-		b.icon = icon("items", id)
-		b.expand_icon = true
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var t := _item_pic(id)
+		b.add_child(t)
+		t.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 3)
 		b.tooltip_text = _item_tip(id)
 	if id != "" and at[0] == "equip" and id != RunState.KING and RunState.KING in m.run.equip:
 		b.modulate = Color(0.4, 0.4, 0.45)     # 왕의 무게에 눌려 힘을 잃은 장비
 	b.pressed.connect(func(): _slot_click(at))
 	return b
+
+
+func _pic(tex: Texture2D) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = tex
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS      # 큰 그림을 작게 보여도 자글거리지 않게
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+
+# 장비 그림: 뒤에 등급 색의 빛이 은은하게 번진다
+func _item_pic(id: String) -> TextureRect:
+	var c: Color = RARITY[DB.item(id).rarity]
+	if not halos.has(c):
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		g.colors = PackedColorArray([Color(c, 0.42), Color(c, 0.2), Color(c, 0.0)])
+		halos[c] = GradientTexture2D.new()
+		halos[c].gradient = g
+		halos[c].width = 96
+		halos[c].height = 96
+		halos[c].fill = GradientTexture2D.FILL_RADIAL
+		halos[c].fill_from = Vector2(0.5, 0.5)
+		halos[c].fill_to = Vector2(1.0, 0.5)
+	var back := _pic(halos[c])
+	var t := _pic(icon("items", id))
+	back.add_child(t)
+	t.set_anchors_preset(Control.PRESET_FULL_RECT)
+	return back
 
 
 func _item_tip(id: String) -> String:
@@ -668,12 +700,8 @@ func _card(id: String, i: int, price := -1, sold := false) -> Button:
 	h.offset_top = 4
 	h.offset_bottom = -4
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var t := TextureRect.new()
-	t.texture = icon("items", id)
-	t.custom_minimum_size = Vector2(54, 54)
-	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var t := _item_pic(id)
+	t.custom_minimum_size = Vector2(62, 58)
 	h.add_child(t)
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1255,12 +1283,8 @@ func _tile(dir: String, id: String, title: String, c: Color, sub: String, tip: S
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(v)
 	if dir != "":
-		var t := TextureRect.new()
-		t.texture = icon(dir, id)
+		var t := _item_pic(id) if dir == "items" else _pic(icon(dir, id))
 		t.custom_minimum_size = Vector2(0, 76)
-		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(t)
 	else:
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
