@@ -39,6 +39,8 @@ var modal: Control                         # 설정, 도감, 이름, 일시정�
 var center: Control                        # 타이틀, 결과
 var menu: TitleMenu                        # 처음 화면일 때만 있다
 var bar: HBoxContainer                     # 전투 중 배속 등
+var tut_box: PanelContainer                # 튜토리얼의 설명
+var tut_text: Label
 var sel: Array = []                        # 고른 칸
 var card := -1                             # 고른 보상/상품
 var hint := ""                             # 화면 아래 안내
@@ -223,6 +225,15 @@ func _build() -> void:
 	bar.offset_right = -18
 	bar.offset_top = 18
 	root.add_child(bar)
+	tut_box = _panel(Color(0.045, 0.034, 0.03, 0.95))
+	tut_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	tut_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	tut_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	tut_box.offset_bottom = -16
+	tut_box.offset_top = -16
+	tut_box.custom_minimum_size.x = 620
+	tut_box.visible = false
+	root.add_child(tut_box)
 	center = Control.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -288,7 +299,10 @@ func refresh() -> void:
 	if tb or fight:
 		_status()
 	_hero_card(tb and m.run != null and m.run.phase == "shop")
-	if fight:
+	tut_box.visible = fight and m.tut != m.Tut.OFF
+	if tut_box.visible:
+		_tutorial()
+	elif fight:
 		_fight_bar()
 	if tb:
 		_strip()
@@ -863,6 +877,39 @@ func _fight_bar() -> void:
 	bar.reset_size()
 
 
+## 튜토리얼: 아래에 설명, 오른쪽 위에 작은 건너뛰기
+func _tutorial() -> void:
+	var skip := _button("튜토리얼 건너뛰기", func(): m.act("tutorial_skip"), true, 13)
+	skip.focus_mode = Control.FOCUS_NONE
+	bar.add_child(skip)
+	bar.reset_size()
+	var T = m.Tut
+	var c: Array = {
+		T.HELLO: ["병사는 혼자서 싸운다", "움직이고, 때리고, 막는 것은 병사가 알아서 한다.\n너는 위험한 순간에 악마의 손가락으로 적을 튕겨 병사를 돕는다.", "해 본다"],
+		T.WAIT: ["적을 지켜본다", "적이 크게 때리려고 하면 머리 위에 붉은 ! 가 뜬다.", ""],
+		T.CLICK: ["지금이다!", "붉은 ! 가 떴다. 테두리가 다 차면 때린다.\n적에게 마우스를 올리고 왼쪽 클릭으로 튕긴다. (지금은 기다려 준다)", ""],
+		T.DID: ["공격이 끊겼다", "튕긴 적은 뒤로 밀려나 잠깐 기절한다. 그 틈에 병사가 때린다.", ""],
+		T.TRY: ["이번에는 직접 맞춰 본다", "시간이 멈추지 않는다. 붉은 ! 가 뜨면 테두리가 다 차기 전에 적을 클릭한다.", ""],
+		T.GOOD: ["잘했다", "바로 그 순간이다.", ""],
+		T.END: ["이것만 기억한다", "· 붉은 ! 는 아주 아픈 공격이다. 뜨면 시간이 느려지니 그때 튕긴다.\n· 주황 ! 는 약한 공격이다. 병사가 힘들어 보일 때만 튕긴다.\n· 전투마다 %d번 쓸 수 있다. 첫 번째는 무료, 두 번째는 영혼 조각 %d개.\n· 남은 횟수는 전투 중 오른쪽 위에 보인다." % [Fight.FLICK_MAX, Fight.FLICK_COST], "싸우러 간다"],
+	}[m.tut]
+	_clear(tut_box)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	tut_box.add_child(v)
+	v.add_child(_label(c[0], 24, GOLD, f_title))
+	tut_text = _label(c[1], 17, INK, null, true)
+	v.add_child(tut_text)
+	if c[2] != "":
+		var b := _button(c[2], func(): m.act("tutorial_next"), true, 19)
+		b.focus_mode = Control.FOCUS_NONE
+		v.add_child(b)
+
+
+func tut_note(s: String) -> void:
+	tut_text.text = s
+
+
 func flick_price(f: Fight) -> String:
 	if f.flick_left() <= 0:
 		return "다 썼다"
@@ -883,12 +930,16 @@ func _warn(p: Vector2, u: Fight.Unit) -> void:
 	else:
 		overlay.draw_circle(p, r, Color(0.08, 0.04, 0, 0.85))
 	overlay.draw_arc(p, r - 3.0, -PI / 2, -PI / 2 + TAU * clampf(1.0 - u.st / maxf(u.total, 0.01), 0.0, 1.0), 32, c, 4.0, true)
+	if m.fight.can_flick(u) and m.tut != m.Tut.DID and (big or m.run.act == 1 and m.run.stage == 1):      # 언제 누르는지 알려 준다. 약한 공격은 첫 전투에서만
+		_str(p - Vector2(0, r + 12), "클릭!", 19 if big else 15, Color(1, 0.95, 0.6), f_bold, true)
 	_str(p + Vector2(0, 11 if big else 9), "!", 30 if big else 25, Color(1, 0.9, 0.85) if big else c, f_bold, true)
 
 
 # 마우스를 올린 적: 튕길 수 있으면 금색, 없으면 회색
 func _flick_mark(cam: Camera3D, f: Fight) -> void:
 	var u: Fight.Unit = m.flick_u if m.flick_u != null else m.flick_hover()
+	if u == null and m.tut in [m.Tut.CLICK, m.Tut.TRY] and f.units[0].state == "wind":      # 튜토리얼: 누를 적을 먼저 가리킨다
+		u = f.units[0]
 	if u == null:
 		return
 	var on := f.can_flick(u)
@@ -1029,10 +1080,12 @@ func show_pause() -> void:
 	var v := _open_modal("멈춤", 420)
 	v.add_child(_button("계속하기", func(): m.act("resume"), true, 20))
 	v.add_child(_button("설정", func(): show_settings(true), true, 20))
+	if m.mode == "table" and not m.busy:
+		v.add_child(_button("튜토리얼 다시 보기", func(): m.act("tutorial"), true, 20))
 	if m.can_skip():
 		v.add_child(_button("연출 건너뛰기", func(): m.act("skip_scene"), true, 20))
 	v.add_child(_button("저장하고 처음 화면으로", func(): m.act("title"), true, 20))
-	if m.mode in ["fight", "boss"]:
+	if m.mode in ["fight", "boss"] and m.tut == m.Tut.OFF:
 		v.add_child(_label("전투 중에 나가면 이 전투는 처음부터 다시 한다.", 14, DIM, null, true))
 
 

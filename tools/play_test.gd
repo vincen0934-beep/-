@@ -1,6 +1,6 @@
 extends SceneTree
 ## 실제 게임 화면을 띄우고 진짜 키, 마우스 입력과 버튼 클릭으로 진행해 본다 (화면 밖 창).
-## godot --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 60 --disable-vsync -s res://tools/play_test.gd -- <intro|skip|chair|flick|act1|act2|act3|retry|save|layout|ending|leave|menu>
+## godot --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 60 --disable-vsync -s res://tools/play_test.gd -- <intro|skip|chair|flick|tutorial|act1|act2|act3|retry|save|layout|ending|leave|menu>
 ## 보스전은 사람이 아니라 봇이 키보드와 마우스 입력을 넣는다. 저장은 시험용 파일에만 한다.
 
 var m
@@ -43,6 +43,7 @@ func go() -> void:
 		"skip": await skip()
 		"chair": await chair()
 		"flick": await flick()
+		"tutorial": await tutorial()
 		"act1": await act(1)
 		"phases": await phases()
 		"act2": await act(2)
@@ -168,13 +169,18 @@ func sig(f: Fight) -> String:
 	return "%d %d %d %s %s %s" % [f.result, f.steps, f.hp, f.pos, f.stats, f.rng.state]
 
 
-func to_first_table() -> void:
+func to_first_table(tut := false) -> void:
+	m.meta["tutorial"] = not tut                # 튜토리얼은 따로 시험한다
 	await until(func(): return m.mode == "naming", "이름 짓기")
 	await frames(10)
 	await click("이렇게 부른다")
 	await until(func(): return m.mode == "picking", "전술 고르기")
 	await frames(10)
 	await click("수비")
+	if tut:
+		await until(func(): return m.tut != m.Tut.OFF, "튜토리얼")
+		await frames(40)
+		return
 	await until(func(): return m.mode == "table" and not m.busy, "탁자")
 	await frames(40)
 
@@ -451,6 +457,69 @@ func flick() -> void:
 	await until(func(): return f.result != 0, "전투 끝", 20000)
 	await until(func(): return not m.busy and m.mode in ["table", "result"], "전투 뒤")
 	ok(m.run.shards == 2 + (m.run.last_gain if f.result == 1 else 0), "전투가 끝나면 조각 5개가 빠진다", [f.result, m.run.shards, m.run.last_gain])
+
+
+# 튜토리얼: 멈춰서 한 번, 놓치고, 너무 일찍 누르고, 제때 튕기고, 다시 보기와 건너뛰기까지
+func tutorial() -> void:
+	m.new_run(false)
+	m.run.start(11)
+	await until(func(): return m.busy, "장면")
+	m.skip()
+	await to_first_table(true)
+	var f: Fight = m.fight
+	var u: Fight.Unit = f.units[0]
+	var before := state()
+	ok(m.tut == m.Tut.HELLO and f.steps == 0 and before["phase"] == "prep", "전술을 고르면 첫 전투 전에 튜토리얼이 나오고, 읽는 동안 멈춰 있다", [m.tut, f.steps])
+	var sk: Button = buttons().filter(func(b): return b.text == "튜토리얼 건너뛰기")[0]
+	var sr := sk.get_global_rect()
+	ok(sr.end.x > m.hud.root.size.x - 40 and sr.position.y < 40 and sr.size.y < 40, "건너뛰기는 오른쪽 위에 작게 있다", sr)
+	await click("해 본다")
+	await until(func(): return m.tut == m.Tut.CLICK, "붉은 ! 에서 멈춤", 1800)
+	var s0 := f.steps
+	await frames(60)
+	ok(f.steps == s0 and u.state == "wind" and Fight.strong(u.atk), "강한 공격을 준비하는 순간 멈춰서 기다린다", [f.steps - s0, u.state])
+	mouse(MOUSE_BUTTON_LEFT, true, Vector2(8, 360))
+	await frames(2)
+	mouse(MOUSE_BUTTON_LEFT, false, Vector2(8, 360))
+	await frames(20)
+	ok(m.tut == m.Tut.CLICK, "빈 곳을 누르면 넘어가지 않는다")
+	await flick_at(u)
+	await until(func(): return m.tut == m.Tut.DID, "멈춘 채 튕기기", 60)
+	ok(u.stun > 0.0 and f.flicks == 0, "공격이 끊기고, 연습에서는 횟수가 줄지 않는다", [u.stun, f.flicks])
+	await until(func(): return m.tut == m.Tut.TRY, "직접 해 보기", 600)
+	await until(func(): return m.tut_miss == 1, "놓침", 1800)
+	ok(m.hud.tut_text.text.begins_with("늦었다") and f.hp == f.max_hp and f.result == 0, "놓치면 늦었다고 알려 주고, 병사는 죽지 않는다", m.hud.tut_text.text)
+	await until(func(): return u.state != "wind" and u.touchable(), "준비 전", 600)
+	await flick_at(u)
+	await until(func(): return m.hud.tut_text.text.begins_with("너무 일렀다"), "너무 일찍 튕김", 60)
+	ok(m.tut == m.Tut.TRY, "일찍 튕기면 다시 해 본다")
+	await until(func(): return m.tut_miss == 2, "또 놓침", 1800)
+	await until(func(): return m.tut == m.Tut.CLICK, "두 번 놓치면 다시 멈춰 준다", 1800)
+	await flick_at(u)
+	await until(func(): return m.tut == m.Tut.TRY, "다시 직접", 900)
+	await until(func(): return u.state == "wind", "준비", 1800)
+	await frames(30)
+	ok(f.pace() == Fight.FLICK_SLOW, "제때 누를 수 있게 느려진다")
+	await flick_at(u)
+	await until(func(): return m.tut == m.Tut.END, "제때 튕김", 600)
+	await click("싸우러 간다")
+	await until(func(): return m.mode == "table" and not m.busy, "탁자")
+	await frames(20)
+	ok(state() == before and m.meta["tutorial"] and m.fight == null, "끝나면 첫 전투 준비로 가고, 체력과 조각은 그대로다", state())
+	await tap(KEY_ESCAPE)
+	await click("튜토리얼 다시 보기")
+	await frames(10)
+	ok(m.tut == m.Tut.HELLO and not m.paused, "멈춤 창에서 다시 볼 수 있다")
+	await click("튜토리얼 건너뛰기")
+	await frames(10)
+	ok(m.mode == "table" and m.tut == m.Tut.OFF and state() == before, "건너뛰면 바로 전투 준비로 간다")
+	m.meta["tutorial"] = false                  # 튜토리얼 도중에 처음 화면으로 나갔다가 이어 하기
+	m._start_tutorial()
+	m.to_title()
+	await frames(10)
+	m.act("play")
+	await frames(10)
+	ok(m.tut == m.Tut.HELLO and m.run.name == before["name"], "도중에 나가면 이어 할 때 다시 나온다")
 
 
 func boss_once(lim := 60 * 240) -> bool:

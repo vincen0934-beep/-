@@ -59,7 +59,7 @@ const LEVELS := [[Viewport.MSAA_4X, 1.0, true], [Viewport.MSAA_2X, 1.0, true], [
 const QUALITY := {"auto": "자동", "high": "높음", "mid": "보통", "low": "낮음"}
 const QUALITY_LEVEL := {"high": 0, "mid": 2, "low": 4}
 const RESOLUTIONS := ["1280x720", "1600x900", "1920x1080", "2560x1440"]
-var meta := {"intro_seen": false, "enemies": {}, "items": {}, "lines": [], "runs": 0, "wins": 0, "duos": {}, "flick_told": false}
+var meta := {"intro_seen": false, "enemies": {}, "items": {}, "lines": [], "runs": 0, "wins": 0, "duos": {}, "flick_told": false, "tutorial": false}
 var speed := 1
 var acc := 0.0
 var t := 0.0
@@ -90,6 +90,15 @@ var busy := false
 var mouse_at := Vector2(-999, -999)
 var flick_u: Fight.Unit = null             # 손가락이 내려오는 중인 적
 var flick_t := 0.0
+
+# 튜토리얼: 첫 판의 첫 전투 앞에서 튕기기를 직접 해 본다
+enum Tut { OFF, HELLO, WAIT, CLICK, DID, TRY, GOOD, END }
+const TUT_STOP := 0.6                      # 처음에는 공격 준비가 이만큼 남았을 때 시간을 멈추고 기다린다
+const TUT_MISS := 2                        # 이만큼 놓치면 다시 멈추고 알려 준다
+var tut := Tut.OFF
+var tut_t := 0.0
+var tut_wind := false                      # 적이 공격을 준비하는 것을 봤다
+var tut_miss := 0
 
 # 시점
 var look := Vector2.ZERO                   # 탁자에서 둘러보기 (도)
@@ -394,6 +403,7 @@ func _watch_mouse() -> void:
 # ================================================================ 타이틀
 func to_title() -> void:
 	begin_scene(false)
+	tut = Tut.OFF
 	in_intro = false
 	_leave_helmet()
 	if board.hero.get_parent() != board:
@@ -811,7 +821,10 @@ func _first_crack() -> void:                   # 이름을 붙인 뒤: 손톱으
 	if not alive(id): return
 	stage.devil.release()
 	end_scene()
-	to_table()
+	if meta["tutorial"]:
+		to_table()
+	else:
+		_start_tutorial()
 
 
 # ================================================================ 탁자
@@ -892,6 +905,21 @@ func act(k: String, a = null) -> void:
 			if mode == "picking" and RunState.TACTICS.has(a):
 				run.tactic = a
 				_first_crack()
+			return
+		"tutorial":                                # 멈춤 창에서 다시 보기
+			if mode == "table" and not busy:
+				set_paused(false)
+				_start_tutorial()
+			return
+		"tutorial_next":
+			if tut == Tut.HELLO:
+				_tut_go(Tut.WAIT)
+			elif tut == Tut.END:
+				_end_tutorial()
+			return
+		"tutorial_skip":
+			if tut != Tut.OFF:
+				_end_tutorial()
 			return
 		"speed":
 			speed = a
@@ -1018,6 +1046,8 @@ func _continue() -> void:
 	hud.card = -1
 	if run.phase == "ending":
 		_ending()
+	elif not meta["tutorial"] and run.phase == "prep" and run.wins == 0:      # 튜토리얼 도중에 나갔다
+		_start_tutorial()
 	else:
 		to_table()
 
@@ -1050,10 +1080,15 @@ func _step_fight(delta: float) -> void:
 		flick_t -= delta
 		if flick_t > 0.0:
 			return
+		var cut := flick_u.state == "wind"
 		fight.flick(flick_u)
 		flick_u = null
 		hud.refresh()
-	var k := speed * fight.pace()              # 강한 공격을 준비하는 동안은 느리게
+		if tut != Tut.OFF:
+			_tut_flicked(cut)
+	if tut != Tut.OFF and not _tut_step(delta):
+		return
+	var k := (speed if tut == Tut.OFF else 1) * fight.pace()      # 강한 공격을 준비하는 동안은 느리게
 	acc = minf(acc + delta * k, 0.25)
 	while acc >= Fight.DT and fight.result == 0:
 		acc -= Fight.DT
@@ -1065,7 +1100,7 @@ func _step_fight(delta: float) -> void:
 
 # 마우스 아래의 적. 발끝에서 머리까지의 선에 가까운 것을 고른다
 func flick_hover() -> Fight.Unit:
-	if mode != "fight" or fight == null or fight.result != 0 or dragging:
+	if mode != "fight" or fight == null or fight.result != 0 or dragging or not tut in [Tut.OFF, Tut.CLICK, Tut.TRY]:
 		return null
 	var best: Fight.Unit = null
 	var bv := 1.0
@@ -1091,6 +1126,98 @@ func _flick_click() -> void:
 	flick_u = u
 	flick_t = FLICK_DROP
 	board.finger_down(u)
+
+
+# ---------------------------------------------------------------- 튜토리얼
+# 연습 상대는 망치 든 시종 하나. 이번 판의 체력, 조각, 진행은 건드리지 않는다
+func _start_tutorial() -> void:
+	save_run()
+	begin_scene(false)
+	end_scene()
+	free_cam = false
+	hud.sel = []
+	hud.card = -1
+	var enc := EncounterDef.new()
+	enc.units = [{"e": "hammerer", "x": 0.0, "y": -2.0}] as Array[Dictionary]
+	var body := RunState.new()                 # 장비 없는 병사: 언제 다시 봐도 똑같이 흘러간다
+	body.start(1)
+	fight = Fight.new()
+	fight.setup(body.combat_stats(), enc, 1, run.tactic)
+	fight.drill = true
+	fight.units[0].jab_cd = 9999.0             # 평타 없이 큰 공격만 보여 준다
+	flick_u = null
+	ai = AutoAI.new()
+	ai.setup(fight)
+	acc = 0.0
+	zoom = 0.0
+	zoom_to = 0.0
+	look = Vector2.ZERO
+	mode = "fight"
+	mouse(false)
+	stage.me.sit_down()
+	stage.show_run(run)
+	stage.feel("joy", 1)
+	sfx.play_bgm("bgm_normal")
+	board.start(fight, false)
+	sfx.play("crawl")
+	fade(0.0, 0.5)
+	tut_miss = 0
+	_tut_go(Tut.HELLO)
+
+
+func _tut_go(to: Tut) -> void:
+	tut = to
+	tut_t = 2.4
+	tut_wind = false
+	hud.refresh()
+
+
+# 돌려주는 값: 전투가 흐르는가 (false 면 시간이 멈춰 있다)
+func _tut_step(delta: float) -> bool:
+	var u: Fight.Unit = fight.units[0]
+	match tut:
+		Tut.HELLO, Tut.CLICK, Tut.END:
+			return false
+		Tut.WAIT:
+			if u.state == "wind" and u.st <= u.total * TUT_STOP:
+				_tut_go(Tut.CLICK)
+				return false
+		Tut.DID, Tut.GOOD:
+			u.cd = maxf(u.cd, 2.0)             # 글을 읽는 동안은 덤비지 않는다
+			tut_t -= delta
+			if tut_t <= 0.0:
+				_tut_go(Tut.TRY if tut == Tut.DID else Tut.END)
+				return tut == Tut.TRY
+		Tut.TRY:
+			if u.state == "wind":
+				tut_wind = true
+				if tut_miss >= TUT_MISS and u.st <= u.total * TUT_STOP:
+					tut_miss = 0
+					_tut_go(Tut.CLICK)
+					return false
+			elif tut_wind:                     # 튕기지 못한 채 공격이 나갔다
+				tut_wind = false
+				tut_miss += 1
+				hud.tut_note("늦었다. 붉은 ! 가 뜨면 테두리가 다 차기 전에 눌러야 한다. 한 번 더 온다.")
+	return true
+
+
+func _tut_flicked(cut: bool) -> void:
+	tut_wind = false
+	if not cut:
+		hud.tut_note("너무 일렀다. 머리 위에 붉은 ! 가 떠 있을 때 튕겨야 공격이 끊긴다.")
+	elif tut == Tut.CLICK:
+		_tut_go(Tut.DID)
+	else:
+		_tut_go(Tut.GOOD)
+
+
+func _end_tutorial() -> void:
+	tut = Tut.OFF
+	flick_u = null
+	meta["tutorial"] = true
+	_save_meta()
+	to_table()
 
 
 func _end_fight() -> void:
@@ -1608,7 +1735,7 @@ func _on_event(k: String, d: Dictionary) -> void:
 			thrust_a = 1.0
 			freeze = 0.16
 		"wind":
-			if mode == "fight" and not meta["flick_told"]:      # 첫 일반전에서 적이 처음 공격을 준비할 때 한 번만
+			if mode == "fight" and tut == Tut.OFF and not meta["flick_told"]:      # 첫 일반전에서 적이 처음 공격을 준비할 때 한 번만
 				meta["flick_told"] = true
 				say("flick", 5.0)
 				_save_meta()

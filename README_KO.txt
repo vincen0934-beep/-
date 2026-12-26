@@ -15,6 +15,7 @@
   탁자      마우스 클릭 / 오른쪽 버튼 드래그로 둘러보기
   일반전    병사가 알아서 싸운다. 휠로 확대, 1배속 / 2배속
             적을 왼쪽 클릭하면 악마의 손가락이 튕긴다 (전투마다 2번, 첫 번째 무료, 다음은 영혼 조각 5개)
+            첫 판의 첫 전투 앞에서 튕기기를 연습한다. 오른쪽 위에서 건너뛸 수 있고, 탁자에서 Esc 를 누르면 다시 볼 수 있다
   보스전    WASD 이동, 마우스 시점, 왼쪽 클릭 공격, 오른쪽 클릭 방어, F 패링, Space 회피 (사냥)
             패링은 왼팔의 방패로 쳐낸다. 두 번 쳐내면 보스의 자세가 무너지고 다음 공격이 3배로 들어간다
             보스의 몸을 보고 피한다. 때리기 0.4초 전에 무기가 번쩍이며 소리가 나고, 막을 수 없는 공격은 붉게 빛난다
@@ -43,6 +44,8 @@
   일반 몬스터의 평타          피해는 make_data.gd 의 jab (안 적으면 2), 간격과 거리는 fight.gd 위쪽의 JAB_
   보스의 공격 신호            scripts/board_view.gd 위쪽의 FAINT(바닥 진하기), GLINT_LEAD(번쩍이는 때), 준비 자세는 figure.gd 의 BOSS_WIND
   튕기기 횟수, 값, 감속       scripts/combat/fight.gd 위쪽의 FLICK_, 강한 공격 기준은 STRONG_DMG
+  튜토리얼                    흐름은 scripts/main.gd 의 Tut, TUT_, 글은 scripts/hud.gd 의 _tutorial
+  막마다의 적 체력과 피해     tools/make_data.gd 의 enc 에 있는 hp_mul, dmg_mul (전투 하나만은 hpk, dmk)
   자동 병사의 전술            scripts/combat/auto_ai.gd
   악마의 대사                 scripts/main.gd 의 LINES
   처음 화면                   그림은 images/menu/ (같은 이름으로 바꿔 넣는다), 자리와 밝기는 scripts/title_menu.gd 위쪽
@@ -65,7 +68,7 @@
 시험 (창은 화면 밖에 뜨고 소리는 나지 않는다. 저장 파일은 건드리지 않는다)
   규칙      C:\Godot\godot.exe --headless --path . -s res://tools/rules_test.gd
   실제 입력 C:\Godot\godot.exe --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 60 --disable-vsync -s res://tools/play_test.gd -- act1
-            (act1 자리에 intro skip flick act1 act2 act3 retry save layout ending leave menu)
+            (act1 자리에 intro skip flick tutorial act1 act2 act3 retry save layout ending leave menu)
   악마 손   C:\Godot\godot.exe --headless --path . --fixed-fps 60 -s res://tools/hand_test.gd
   수치      C:\Godot\godot.exe --headless --path . -s res://tools/balance_sim.gd -- 40 guard        (뒤에 build 를 붙이면 시너지를 모으는 판)
   화면      tools/shots.gd 첫머리 참고
