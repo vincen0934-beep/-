@@ -39,8 +39,8 @@ func enc(id: String, title: String, units: Array, v := {}) -> void:
 	r.id = id; r.title = title
 	if not v.get("boss", false):
 		var ramp := 1.0 + 0.03 * (int(id[3]) - 1) if id[1] == "3" else 1.0     # 3막은 막 안에서도 갈수록 세진다
-		r.hp_mul = {"1": 1.2, "2": 2.5, "3": 3.0}[id[1]] * ramp * v.get("hpk", 1.0)      # hpk, dmk: 이 전투만 더하거나 덜기
-		r.dmg_mul = {"1": 0.7, "2": 1.15, "3": 1.15}[id[1]] * ramp * v.get("dmk", 1.0)    # 여럿이 때리므로 한 대는 가볍다
+		r.hp_mul = {"1": 1.1, "2": 2.5, "3": 3.0}[id[1]] * ramp * v.get("hpk", 1.0)      # hpk, dmk: 이 전투만 더하거나 덜기
+		r.dmg_mul = {"1": 0.6, "2": 1.15, "3": 1.15}[id[1]] * ramp * v.get("dmk", 1.0)    # 여럿이 때리므로 한 대는 가볍다
 	for k in v:                                # 따로 적은 값이 막 기본값보다 앞선다
 		if not k in ["hpk", "dmk"]:
 			r.set(k, v[k])
@@ -285,11 +285,11 @@ func _initialize() -> void:
 			"steps": [{"at": 0.0, "dur": 1.5, "k": "line", "from": "half", "zone": 6.0, "burn": 4}]}])
 	# ------------------------------------------------ 전투 구성
 	enc("a1_1", "틈에서 기어 나온 것", [["lancer", 0, -4.5], ["candle_child", -2.5, -4], ["candle_child", 2.5, -4]])
-	enc("a1_2", "굶주린 무리", [["starved", -3, -4], ["starved", 3, -4], ["starved", 0, -3.5], ["candle_child", -1.5, -5], ["candle_child", 1.5, -5], ["crossbow", 0, -6]], {"hpk": 0.92, "dmk": 0.78})
-	enc("a1_3", "이 빠진 대열", [["lancer", -2.5, -4], ["lancer", 2.5, -4], ["starved", 0, -3.5], ["starved", -4, -4.5], ["candle_child", 4, -4.5], ["candle_child", 1.2, -5], ["crossbow", 3, -6]], {"hpk": 0.95, "dmk": 0.85})
-	enc("a1_3e", "도살대", [["butcher", -2, -4], ["butcher", 2, -4], ["starved", -4.5, -4.5], ["starved", 4.5, -4.5], ["candle_child", -1, -5.5], ["candle_child", 1, -5.5], ["candle_child", 0, -3], ["bell_ringer", 0, -6]], {"hpk": 0.58, "dmk": 0.66, "elite": true, "elite_note": "피 냄새: 백정 둘 모두, 체력이 절반 아래로 떨어지면 공격 준비와 간격이 30% 빨라진다."})
-	enc("a1_4", "사형집행인의 시종들", [["nailer", -2.5, -4.5], ["hammerer", 2.5, -4.5], ["plank_guard", 0, -3.5], ["candle_child", -4, -4], ["candle_child", 4, -4], ["bell_ringer", 0, -6]], {"hpk": 0.82, "dmk": 0.62})
-	enc("a1_boss", "못 박는 자", [["executioner", 0, -4.5]], {"boss": true, "hp_mul": 1.35, "dmg_mul": 1.05})
+	enc("a1_2", "굶주린 무리", [["starved", -3, -4], ["starved", 3, -4], ["starved", 0, -3.5], ["candle_child", -1.5, -5], ["candle_child", 1.5, -5], ["crossbow", 0, -6]], {"hpk": 0.82, "dmk": 0.68})
+	enc("a1_3", "이 빠진 대열", [["lancer", -2.5, -4], ["lancer", 2.5, -4], ["starved", 0, -3.5], ["starved", -4, -4.5], ["candle_child", 4, -4.5], ["candle_child", 1.2, -5], ["crossbow", 3, -6]], {"hpk": 0.82, "dmk": 0.75})
+	enc("a1_3e", "도살대", [["butcher", -2, -4], ["butcher", 2, -4], ["starved", -4.5, -4.5], ["starved", 4.5, -4.5], ["candle_child", -1, -5.5], ["candle_child", 1, -5.5], ["candle_child", 0, -3], ["bell_ringer", 0, -6]], {"hpk": 0.5, "dmk": 0.62, "elite": true, "elite_note": "피 냄새: 백정 둘 모두, 체력이 절반 아래로 떨어지면 공격 준비와 간격이 30% 빨라진다."})
+	enc("a1_4", "사형집행인의 시종들", [["nailer", -2.5, -4.5], ["hammerer", 2.5, -4.5], ["plank_guard", 0, -3.5], ["candle_child", -4, -4], ["candle_child", 4, -4], ["bell_ringer", 0, -6]], {"hpk": 0.66, "dmk": 0.55})
+	enc("a1_boss", "못 박는 자", [["executioner", 0, -4.5]], {"boss": true, "hp_mul": 1.15, "dmg_mul": 0.85})
 	enc("a2_1", "붉은 실", [["spinner", 0, -5.5], ["lancer", -2.5, -4], ["lancer", 2.5, -4], ["rag_doll", -4, -4.5], ["rag_doll", 4, -4.5], ["rag_doll", 0, -3.5]], {"hpk": 0.95, "dmk": 0.9})
 	enc("a2_2", "바느질방", [["maid", -3, -4.5], ["maid", 3, -4.5], ["rag_doll", -1.2, -3.5], ["rag_doll", 1.2, -3.5], ["needler", 0, -6], ["crossbow", 3, -6]], {"hpk": 0.88, "dmk": 0.68})
 	enc("a2_3", "꿰맨 무리", [["maid", 0, -4], ["plank_guard", 0, -3], ["starved", -3, -4], ["starved", 3, -4], ["rag_doll", -4.5, -4.5], ["rag_doll", 4.5, -4.5], ["spinner", -2, -6], ["bell_ringer", 2, -6]])

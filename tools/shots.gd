@@ -1,7 +1,7 @@
 extends SceneTree
 ## 화면을 한 장씩 찍어 본다 (화면 밖 창, 소리 끔).
 ## godot --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 30 -s res://tools/shots.gd -- <출력폴더> <장면...> [폭x높이]
-## 장면: title intro door table synergy fight1 fight2 loot shop pact boon fp boss1 boss2 boss3 cue1 cue2 cue3 (보스의 공격마다 준비, 번쩍임, 타격) result ending codex credits settings full
+## 장면: title intro door table synergy fight1 fight2 tutorial loot shop pact boon fp boss1 boss2 boss3 cue1 cue2 cue3 (보스의 공격마다 준비, 번쩍임, 타격) result ending codex credits settings full
 
 var m
 var out := ""
@@ -52,6 +52,7 @@ func fresh(act := 1, stage := 1, phase := "prep") -> void:
 	m.stage.chair.position = Stage.CHAIR_IN
 	m.stage.chair.rotation.y = 0.0
 	m.hud.fade.color.a = 0.0
+	m.tut = m.Tut.OFF
 	m.to_table()
 
 
@@ -356,6 +357,27 @@ func run(names: Array) -> void:
 				m.zoom_to = 1.0
 				await frames(40)
 				await shot(n + "_zoom")
+			"tutorial":
+				fresh()
+				m._start_tutorial()
+				await frames(40)
+				await shot("tut_0")
+				m.act("tutorial_next")
+				while m.tut != m.Tut.CLICK:
+					await process_frame
+				await frames(20)
+				await shot("tut_1")
+				m.flick_u = m.fight.units[0]
+				m.flick_t = Fight.DT
+				await frames(25)
+				await shot("tut_2")
+				while m.tut != m.Tut.TRY or m.fight.units[0].state != "wind":
+					await process_frame
+				await frames(20)
+				await shot("tut_3")
+				m._tut_go(m.Tut.END)
+				await frames(20)
+				await shot("tut_4")
 			"loot":
 				fresh(1, 1, "fight")
 				m.run.finish_fight(true, 30)

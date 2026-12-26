@@ -187,6 +187,7 @@ var foe_dmg := 1.0
 var purse := 0                             # 이 전투에서 쓸 수 있는 영혼 조각 (main 이 넣는다)
 var flicks := 0                            # 튕긴 횟수
 var flick_spent := 0                       # 전투가 끝나면 낼 영혼 조각
+var drill := false                         # 튜토리얼: 아무도 죽지 않고, 튕기기 횟수가 줄지 않는다
 var practice := false                      # 보스 등장 전 시험 시간: 적이 없어도 끝나지 않는다
 
 # ---- 병사
@@ -338,6 +339,10 @@ func step(it: Dictionary) -> void:
 	_step_walls()
 	_step_dots()
 	_step_fires()
+	if drill:
+		hp = max_hp
+		for u in units:
+			u.hp = u.max_hp
 	# 동시에 쓰러지면 패배
 	if hp <= 0:
 		result = -1
@@ -377,8 +382,9 @@ func can_flick(u: Unit) -> bool:
 func flick(u: Unit) -> bool:
 	if not can_flick(u):
 		return false
-	flick_spent += flick_cost()
-	flicks += 1
+	if not drill:
+		flick_spent += flick_cost()
+		flicks += 1
 	var from := u.pos
 	var d := u.pos - pos
 	var dir := d.normalized() if d.length() > 0.01 else face

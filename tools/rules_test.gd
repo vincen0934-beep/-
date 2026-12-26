@@ -160,6 +160,19 @@ func _flick() -> void:
 	ok(Fight.strong(u.atk) and f.pace() == 1.0, "튕기기: 쓸 수 없으면 강한 공격에도 느려지지 않는다")
 	f.purse = 99
 	ok(f.flick(u) and f.flick_spent == Fight.FLICK_COST and not f.flick(u) and f.flicks == Fight.FLICK_MAX, "튕기기: 두 번째는 조각 %d개, 세 번째는 없다" % Fight.FLICK_COST, [f.flick_spent, f.flicks])
+	# 튜토리얼의 연습
+	var dr := fight(r, [{"e": "hammerer", "x": 0.0, "y": 0.0}])
+	dr.drill = true
+	for i in 3:
+		dr.flick(dr.units[0])
+	dr.units[0].pos = Vector2.ZERO
+	dr.units[0].stun = 0.0
+	dr.pos = Vector2(0, 1.5)
+	dr._begin(dr.units[0], dr.units[0].def.attacks[0])
+	dr.hp = 1
+	for i in 120:
+		dr.step({})
+	ok(dr.flicks == 0 and dr.flick_spent == 0 and dr.result == 0 and dr.hp == dr.max_hp and dr.stats["taken"].size() > 0, "연습: 튕기기가 줄지 않고, 맞아도 쓰러지지 않는다", [dr.flicks, dr.result, dr.hp, dr.stats["taken"]])
 	# 쓸 수 없는 대상
 	var b := fight(r, [{"e": "executioner", "x": 0.0, "y": -3.0}], true)
 	ok(not b.flick(b.units[0]) and b.flicks == 0 and b.pace() == 1.0, "튕기기: 보스전에서는 쓸 수 없다")
