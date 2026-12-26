@@ -68,6 +68,8 @@ var last_line := {}
 var ending := ""
 var tried := {}
 var paused := false
+var devour_cam := 0.0                      # 잡아먹히는 장면의 시선 (_devour_look). 0 이면 쓰지 않는다
+var devour_shake := 0.0
 var web := OS.has_feature("web")            # 브라우저에서 하는 중
 var locked := false                        # 웹: 브라우저가 마우스를 붙잡고 있다
 var locked_at := 0                         # 웹: 붙잡은 때
@@ -1283,36 +1285,140 @@ func _dead(id: int) -> void:
 	sfx.say("laugh", 0.0, 0.85, true)
 	await wait(1.7)
 	if not alive(id): return
-	# 고개를 들면 악마가 보고 있다. 그리고 얼굴을 들이밀어 통째로 삼킨다
-	var eye := stage.cam.global_position
-	var head := stage.devil.head_world()
-	cam_to(eye, head, 0.4, 50.0)
-	await wait(0.5)
+	await _devour(id)
 	if not alive(id): return
-	stage.devil.devour(eye + (head - eye).normalized() * 0.1)
-	sfx.say("growl", 4.0, 0.72, true)
-	sfx.play("breath", 2.0, 0.6)
-	var w := tween()
-	w.tween_property(stage.devil, "lunge", 1.0, 0.8).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
-	w.parallel().tween_property(stage.cam, "fov", 64.0, 0.8).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
-	await wait(0.74)
-	if not alive(id): return
-	sfx.play("flesh", 6.0, 0.7)
-	sfx.play("slam", 0.0, 0.6)
-	hud.fade.color = Color(0.32, 0.0, 0.0, 1.0)         # 붉게 번쩍이고 곧 깜깜해진다
-	await wait(0.12)
-	if not alive(id): return
-	hud.fade.color = Color(0, 0, 0, 1)
 	board.hero.visible = false                             # 병사는 먹혔다
-	stage.devil.devour_end()
+	_devour_end()
 	stage.feel("joy", 2)
-	await wait(1.3)
+	await wait(1.5)
 	if not alive(id): return
 	cam_to(TABLE_POS, Stage.at(Vector2.ZERO, 0.0) + Vector3(0, 0.05, -0.25), 0.0, 55.0)
 	end_scene()
 	mode = "result"
 	hud.refresh()
 	fade(0.0, 1.4)
+
+
+# 악마가 나를 잡아먹는다. 불이 꺼지고, 초점 없는 눈이 나를 보다가, 턱이 빠지고, 입안으로 삼켜진다. 끝나면 깜깜하다
+func _devour(id: int) -> void:
+	var d := stage.devil
+	var eye := stage.cam.global_position
+	# 고개를 들면 악마가 웃고 있다
+	cam_to(eye, d.head_world(), 0.4, 46.0)
+	await wait(0.75)
+	if not alive(id): return
+	# 1. 불이 꺼졌다 켜지면 웃음이 사라지고 눈의 초점이 없다
+	hud.fade.color = Color(0, 0, 0, 1)
+	hud.say("", 0.0)
+	sfx.play_bgm("", 0.15)
+	sfx.voice.stop()
+	sfx.play("candle", 2.0, 0.7)
+	stage.set_dread(1.0, eye)
+	stage.cam.near = 0.006
+	d.devour(eye)
+	d.start_action("still")
+	d.act_dur = 99.0
+	d.tilt = 0.0
+	await wait(0.5)
+	if not alive(id): return
+	hud.fade.color = Color(0, 0, 0, 0)
+	devour_cam = 1.0
+	sfx.ambient("amb_drone", 0.8)
+	sfx.play("heart", 4.0, 0.8)
+	var w := tween()
+	stage.cam.fov = 34.0
+	w.tween_property(stage.cam, "fov", 27.0, 1.5)
+	w.parallel().tween_property(d, "tilt", 0.38, 1.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)      # 고개가 천천히 꺾인다
+	await wait(0.8)
+	if not alive(id): return
+	if not skipping:
+		sfx.play("heart", 6.0, 0.8)
+	await wait(0.7)
+	if not alive(id): return
+	# 2. 깜빡, 코앞이다. 입이 소리 없이 벌어지기 시작한다
+	hud.fade.color.a = 1.0
+	stage.cam.fov = 46.0
+	sfx.play("creak", 8.0, 0.55)
+	d.tilt = -0.16
+	d.key.light_energy = 0.5                   # 가까워진 얼굴이 하얗게 날아가지 않게
+	d.bite_near = 0.72
+	d.forced_face = {"EyesWide": 1.0, "Smile": 0.5, "Brow": 0.0}
+	await wait(0.16)
+	if not alive(id): return
+	hud.fade.color.a = 0.0
+	sfx.play("heart", 7.0, 0.8)
+	w = tween()
+	w.tween_method(_jaw, 0.0, 0.5, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	w.parallel().tween_property(d, "tilt", 0.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await wait(0.95)
+	if not alive(id): return
+	# 3. 턱이 빠지고 송곳니가 돋으며 달려든다
+	sfx.play("crunch", 0.0, 0.9)
+	sfx.play("shriek")
+	w = tween()
+	w.tween_method(_jaw, 0.5, 1.4, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	w.parallel().tween_property(d, "fang", 1.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	w.parallel().tween_property(d, "bite_grab", 1.0, 0.3)
+	w.parallel().tween_property(d, "bite_near", 1.0, 0.42).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN)
+	w.parallel().tween_property(self, "devour_shake", 1.0, 0.4)
+	w.parallel().tween_property(d.key, "position", eye + Vector3(0.05, 0.05, 0.03), 0.42)      # 벌어진 입속이 보이게 빛이 앞으로 온다
+	w.parallel().tween_property(stage.cam, "fov", 72.0, 0.42).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN)
+	w.parallel().tween_property(self, "devour_cam", 2.0, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	# 4. 입이 화면을 덮고, 이빨 사이로 빨려 들어간다
+	w.tween_property(d, "bite_pt", Vector3(0, 4.86, 1.0), 0.5)
+	w.tween_property(d, "bite_pt", Vector3(0, 4.92, 0.88), 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	w.parallel().tween_method(_jaw, 1.4, 0.0, 0.17).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	w.parallel().tween_property(d.key, "light_energy", 0.1, 0.17)      # 입이 닫히며 빛이 사라진다
+	await wait(1.12)
+	if not alive(id): return
+	# 5. 이빨이 닫힌다. 붉게 번쩍이고, 목구멍을 따라 뱃속으로 내려간다
+	sfx.play("crunch", 3.0, 0.75)
+	sfx.play("flesh", 6.0, 0.6)
+	hud.fade.color = Color(0.32, 0.0, 0.0, 1.0)
+	await wait(0.1)
+	if not alive(id): return
+	d.bite_pt = Vector3(0, 4.86, 0.42)
+	_jaw(0.0)
+	hud.fade.color = Color(0.2, 0.0, 0.0, 0.0)
+	sfx.play("gulp")
+	w = tween()
+	w.tween_property(d, "bite_pt", Vector3(0, 4.86, -0.18), 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	w.parallel().tween_property(self, "devour_shake", 0.25, 0.5)
+	w.parallel().tween_property(hud.fade, "color", Color(0, 0, 0, 1), 0.55).set_delay(0.45)
+	await wait(1.05)
+	if not alive(id): return
+	hud.fade.color = Color(0, 0, 0, 1)
+
+
+func _jaw(x: float) -> void:
+	stage.devil.forced_face["JawOpen"] = x
+	stage.devil.forced_face["UpperLip"] = minf(x, 1.0)
+	stage.devil.forced_face["Snarl"] = minf(x * 0.5, 0.6)
+
+
+# 잡아먹히는 동안의 시선: 1 이면 얼굴을 보고, 2 면 입 속을 본다
+func _devour_look() -> void:
+	var d := stage.devil
+	var k := clampf(devour_cam - 1.0, 0.0, 1.0)
+	var target := d.head_point(Vector3(0, 5.16, 0.85)).lerp(d.head_point(d.bite_pt - Vector3(0, 0, 0.6)), k)
+	var c := stage.cam
+	var s := devour_shake if opt["shake"] else 0.0
+	c.look_at_from_position(d.bite_at, target)
+	c.rotate_object_local(Vector3.BACK, sin(t * 47.0) * 0.022 * s)
+	c.h_offset = sin(t * 71.0) * 0.004 * s
+	c.v_offset = sin(t * 59.0 + 1.0) * 0.004 * s
+
+
+func _devour_end() -> void:
+	stage.devil.devour_end()
+	stage.cam.v_offset = 0.0
+	stage.cam.near = 0.03
+	if devour_cam > 0.0:
+		sfx.ambient("amb_drone", 0.0)
+	devour_cam = 0.0
+	devour_shake = 0.0
+	if stage.dread > 0.0:
+		stage.set_dread(0.0)
 
 
 # ================================================================ 보스전 (투구 안)
@@ -1340,7 +1446,7 @@ func _make_hands() -> void:
 
 
 func _leave_helmet() -> void:
-	stage.devil.devour_end()
+	_devour_end()
 	stage.normal_arena()
 	vm.visible = false
 	hud.helmet.visible = false
@@ -1777,6 +1883,8 @@ func _process(delta: float) -> void:
 		stage.cam.v_offset = 0.0
 		if mode != "title":
 			stage.devil_look = stage.cam.position
+		if devour_cam > 0.0:
+			_devour_look()
 		return
 	# 탁자와 전투의 시점
 	var fgt := mode == "fight"

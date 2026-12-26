@@ -11,6 +11,7 @@ const SOUNDS := {
 	"swing": -14.0, "slash": -7.0, "clang": -7.0, "parry": -3.0, "tick_step": -20.0, "flesh": -7.0, "roll": -10.0, "holy": -3.0, "toll": -2.0, "boom": -3.0,
 	"spike": -6.0, "shoot": -8.0, "thread": -8.0, "snip": -5.0, "shard": -10.0, "equip": -8.0, "mend": -9.0, "visor": -3.0, "door": -4.0, "chair": -5.0,
 	"tumble": -6.0, "crawl": -7.0, "dust": -9.0, "call": -5.0,
+	"shriek": 0.0, "crunch": -2.0, "gulp": -1.0,
 	"glint": -4.0, "glint_red": -3.0,
 	"bgm_title": -6.0, "bgm_normal": -5.0, "bgm_boss": -8.0, "bgm_gameover": -6.0,
 }

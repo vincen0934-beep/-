@@ -49,6 +49,7 @@ func go() -> void:
 		"act2": await act(2)
 		"act3": await act(3)
 		"retry": await retry()
+		"eaten": await eaten()
 		"save": await save()
 		"layout": await layout()
 		"ending", "ending2", "ending3", "ending4": await ending()
@@ -683,6 +684,42 @@ func act(a: int) -> void:
 		ok((m.run.act == a + 1 and m.run.phase == "prep") if a < 3 else m.mode == "choice", "%d막을 버튼과 키 입력만으로 끝까지 진행" % a, path)
 		return
 	ok(false, "%d막: 세 씨앗 모두 패배" % a)
+
+
+# ================================================================ 잡아먹히는 장면
+# 끝까지 볼 때, 도중에 처음 화면으로 나갈 때 모두 얼굴, 빛, 카메라가 제자리로 돌아오는가
+func eaten() -> void:
+	await start_at(1, 11)
+	var d: Devil = m.stage.devil
+	var look := func() -> Array:
+		var out := [d.position, d.body.get_surface_override_material(0), d.face.material_overlay, d.maw.visible, d.body.visible, d.eating, d.hold, d.hold_l, d.forced_face,
+			m.stage.cam.near, m.stage.cam.v_offset, m.stage.dread, m.stage.env.ambient_light_energy, d.key.position, d.key.light_energy, d.key.light_color]
+		for s in d.face.mesh.get_surface_count():
+			out.append(d.face.get_surface_override_material(s))
+		for q in m.stage.room_lights:
+			out.append(q[0].light_energy)
+		for q in m.stage.glass:
+			out.append(q.emission_energy_multiplier)
+		return out
+	var before: Array = look.call()
+	for k in 2:
+		if k == 1:
+			await start_at(1, 11)
+		m.run.finish_fight(false, 0, "시험")
+		m.board.hero_at(Vector2(0, 2))
+		m.board.act("dead")
+		m._dead(m.begin_scene(false))
+		await until(func(): return d.eating, "불이 꺼진다")
+		ok(d.maw.visible and m.stage.dread == 1.0, "불이 꺼지고 눈의 초점이 사라진다")
+		await until(func(): return d.bite_near >= 1.0 and d.shape_val["JawOpen"] > 1.2, "입이 벌어진다")
+		ok(d.fang > 0.9 and d.head_point(d.bite_pt).distance_to(m.stage.cam.position) < 0.03, "벌어진 입이 눈앞까지 온다", [d.fang, d.head_point(d.bite_pt), m.stage.cam.position])
+		if k == 0:
+			await until(func(): return m.mode == "result" and not m.busy, "삼켜진 뒤")
+			ok(not m.board.hero.visible, "병사는 먹혔다")
+		else:
+			m.to_title()
+			await frames(4)
+		ok(look.call() == before, "얼굴, 빛, 카메라가 제자리로 돌아온다" + (" (도중에 나가도)" if k else ""), [before, look.call()])
 
 
 # ================================================================ 죽음과 재도전

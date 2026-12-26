@@ -1,7 +1,7 @@
 extends SceneTree
 ## 화면을 한 장씩 찍어 본다 (화면 밖 창, 소리 끔).
 ## godot --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 30 -s res://tools/shots.gd -- <출력폴더> <장면...> [폭x높이]
-## 장면: title intro door table synergy fight1 fight2 tutorial loot shop pact boon fp boss1 boss2 boss3 cue1 cue2 cue3 (보스의 공격마다 준비, 번쩍임, 타격) result ending codex credits settings full
+## 장면: title intro door table synergy fight1 fight2 tutorial loot shop pact boon fp boss1 boss2 boss3 cue1 cue2 cue3 (보스의 공격마다 준비, 번쩍임, 타격) result eaten (악마에게 잡아먹히는 장면) ending codex credits settings full
 
 var m
 var out := ""
@@ -492,8 +492,21 @@ func run(names: Array) -> void:
 				m.board.hero_at(Vector2(0, 2))
 				m.board.act("dead")
 				m._dead(m.begin_scene(false))
-				await frames(150)
+				while m.mode != "result":
+					await process_frame
+				await frames(50)
 				await shot("result")
+			"eaten":
+				fresh(1, 5, "boss")
+				m.run.finish_fight(false, 0, "못 박는 자")
+				m.board.hero_at(Vector2(0, 2))
+				m.board.act("dead")
+				m._dead(m.begin_scene(false))
+				while not m.stage.devil.eating:
+					await process_frame
+				for i in 26:
+					await frames(5)
+					await shot("eaten_%02d" % i)
 			"ending":
 				fresh(3, 5, "ending")
 				m._ending()

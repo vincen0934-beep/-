@@ -47,6 +47,7 @@
   튜토리얼                    흐름은 scripts/main.gd 의 Tut, TUT_, 글은 scripts/hud.gd 의 _tutorial
   막마다의 적 체력과 피해     tools/make_data.gd 의 enc 에 있는 hp_mul, dmg_mul (전투 하나만은 hpk, dmk)
   자동 병사의 전술            scripts/combat/auto_ai.gd
+  잡아먹히는 장면             순서와 시간은 scripts/main.gd 의 _devour, 눈알, 송곳니, 목구멍은 scripts/devil_maw.gd, 얼굴의 때와 피는 shaders/gore.gdshader
   악마의 대사                 scripts/main.gd 의 LINES
   처음 화면                   그림은 images/menu/ (같은 이름으로 바꿔 넣는다), 자리와 밝기는 scripts/title_menu.gd 위쪽
   제작진                      scripts/hud.gd 의 CREDITS
@@ -68,7 +69,7 @@
 시험 (창은 화면 밖에 뜨고 소리는 나지 않는다. 저장 파일은 건드리지 않는다)
   규칙      C:\Godot\godot.exe --headless --path . -s res://tools/rules_test.gd
   실제 입력 C:\Godot\godot.exe --path . --audio-driver Dummy --position 6000,6000 --fixed-fps 60 --disable-vsync -s res://tools/play_test.gd -- act1
-            (act1 자리에 intro skip flick tutorial act1 act2 act3 retry save layout ending leave menu)
+            (act1 자리에 intro skip flick tutorial act1 act2 act3 retry eaten save layout ending leave menu)
   악마 손   C:\Godot\godot.exe --headless --path . --fixed-fps 60 -s res://tools/hand_test.gd
   수치      C:\Godot\godot.exe --headless --path . -s res://tools/balance_sim.gd -- 40 guard        (뒤에 build 를 붙이면 시너지를 모으는 판)
   화면      tools/shots.gd 첫머리 참고

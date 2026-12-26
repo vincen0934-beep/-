@@ -57,6 +57,8 @@ var arena_act := 0
 var arena_t := 0.0
 var back_light: OmniLight3D                # 악마 뒤의 붉은 빛
 var env_base := {}
+var glass: Array = []                      # 등불의 빛나는 유리
+var dread := 0.0                           # 잡아먹히는 장면: 방의 불이 꺼진 정도 0~1
 
 # 보스전 무대: 막마다 보스에 맞춘 빛, 안개, 판의 색, 장식
 const ARENAS := {
@@ -181,6 +183,7 @@ func _material(d: Dictionary, world: bool, tabletop := false) -> Material:
 		m.emission_enabled = true
 		m.emission = m.albedo_color
 		m.emission_energy_multiplier = 2.6
+		glass.append(m)
 		return m
 	if not d.has("ramp"):
 		var b: Array = d.get("base", [0.5, 0.5, 0.5])
@@ -542,6 +545,20 @@ func feel(kind: String, step: int) -> void:
 	mind.emo_step = step
 
 
+# 방의 불을 꺼뜨리고, 남은 빛 하나가 밑에서 악마의 얼굴만 비춘다. 0 이면 원래대로
+func set_dread(x: float, eye := Vector3(0, 1.45, 0.3)) -> void:
+	dread = x
+	for q in room_lights:
+		q[0].light_energy = q[1] * (1.0 - 0.95 * x)
+	env.ambient_light_energy = lerpf(0.2, 0.05, x)
+	var k := devil.key
+	k.position = Vector3(-0.5, 1.95, -0.35).lerp(eye + Vector3(0.10, -0.24, -0.10), x)
+	k.light_color = Color(1, 0.84, 0.7).lerp(Color(0.80, 0.88, 0.95), x)
+	k.light_energy = lerpf(0.55, 0.8, x)
+	for m in glass:
+		m.emission_energy_multiplier = lerpf(2.6, 0.02, x)
+
+
 func _process(delta: float) -> void:
 	t += delta
 	mind.devil_talk_t = maxf(0.0, mind.devil_talk_t - delta)
@@ -558,14 +575,16 @@ func _process(delta: float) -> void:
 		var a: Dictionary = ARENAS[arena_act]
 		back_light.light_energy = a["back_e"] * (0.8 + 0.2 * sin(arena_t * 1.7) * sin(arena_t * 0.6))
 		board_mat.set_shader_parameter("sigil", 1.0 if arena_act == 3 else 0.0)
+	lamp.light_energy *= 1.0 - 0.97 * dread
 	for c in corner + boon_nodes:
 		var fl: float = 0.85 + 0.12 * sin(t * 13.0 + c["s"]) + 0.07 * sin(t * 29.0 + c["s"] * 2.0)
 		var big: float = c.get("big", 1.0)
+		big *= 1.0 - 0.999 * dread
 		c["flame"].scale = Vector3(0.008, 0.024 * fl * (1.0 + 0.5 * (c["e"] - 0.55)), 0.008) * big
 		c["flame"].position.y = c["h"] + 0.012 * big
 		c["e"] = move_toward(c["e"], 0.55, delta * 2.0)
 		if c["light"]:
-			c["light"].light_energy = c["e"] * fl
+			c["light"].light_energy = c["e"] * fl * (1.0 - dread)
 
 
 # ================================================================ 보스전 무대
